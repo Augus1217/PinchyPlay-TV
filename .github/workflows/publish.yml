@@ -1,0 +1,64 @@
+# Makes a public release of the newest build. Only starts when someone presses "Run
+# workflow". The app looks at these releases for updates.
+name: Publish
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          set -euo pipefail
+          about() { python3 -c 'import plistlib, sys, zipfile; print(plistlib.loads(zipfile.ZipFile(sys.argv[1]).read("Payload/RustTubeTV.app/Info.plist"))[sys.argv[2]])' files/RustTubeTV.ipa "$1" 2> /dev/null || true; }
+          # Only a build of exactly these files counts. The version of the shared folder is
+          # part of them.
+          source=$(git rev-parse 'HEAD^{tree}')
+          mkdir -p files
+          gh release download test-build --pattern RustTubeTV.ipa --dir files --clobber || true
+          if [ "$(about RustTubeSource)" != "$source" ]; then
+            run=$(gh api "repos/$GH_REPO/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq '.workflow_runs[0].id // empty')
+            if [ -n "$run" ]; then
+              id=$(gh api "repos/$GH_REPO/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.name == "RustTubeTV.ipa")][0].id // empty')
+              if [ -n "$id" ]; then gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > files/RustTubeTV.ipa || true; fi
+            fi
+          fi
+          if [ "$(about RustTubeSource)" != "$source" ]; then
+            echo "::error title=Not ready yet::The app is not built yet. Nothing was changed. Try again when the build is done."
+            exit 1
+          fi
+          # The walks with the remote have to be fine with exactly these files.
+          gh release download test-build --pattern checked.txt --dir files --clobber || true
+          passed=$(gh api "repos/$GH_REPO/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)
+          if [ "$(cat files/checked.txt 2> /dev/null)" != "$source" ] && [ "$passed" = 0 ]; then
+            echo "::error title=Not ready yet::The tests of this version are not done or not fine. Nothing was changed."
+            exit 1
+          fi
+          version=$(about CFBundleShortVersionString)
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::error title=Already out::Version $version is public already. Nothing was changed."
+            exit 1
+          fi
+          news=$(awk -v wanted="## $version" '/^## / {on = ($0 == wanted); next} on' NEWS.md)
+          if [ -z "${news//[[:space:]]/}" ]; then
+            echo "NEWS.md says nothing about $version."
+            exit 1
+          fi
+          printf 'For Apple TV with tvOS 18 or newer. Test version. Unofficial, not connected to YouTube or Google.\n\nIt is not signed. Install it with a tool that signs apps for Apple TV, for example Sideloadly on a computer.\n\n**New in %s**\n%s\n' "$version" "$news" > notes.md
+          gh release create "v$version" files/RustTubeTV.ipa --prerelease --target "$GITHUB_SHA" --title "RustTube TV $version (test version)" --notes-file notes.md
