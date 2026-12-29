@@ -8,7 +8,6 @@ The Publish button copies the part of the newest version into the release.
 - Playlists, "Watch later" and liked videos in the library
 - Subscribers and number of videos on channel pages
 - A black theme
-- Speeds up to 3×
 - French and Chinese
 - Works on an Apple TV set to China or Iran: YouTube refused every list there
 - Says so when there is a new version, only of this app
