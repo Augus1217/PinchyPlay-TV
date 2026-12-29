@@ -159,6 +159,7 @@ enum Trying {
     static func start() {
         let wish = UserDefaults.standard
         if let tab = wish.string(forKey: "tab").flatMap(Stage.Tab.init) { Stage.shared.tab = tab }
+        if wish.bool(forKey: "account") { Subscribed.shared.showDemo() }
         if wish.bool(forKey: "demo") { Cinema.shared.openDemo() }
     }
 }

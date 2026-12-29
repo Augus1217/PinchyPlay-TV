@@ -201,6 +201,41 @@ final class RemoteTests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// The channels someone is subscribed to stand above the videos.
+    func testChannels() {
+        start("-mode", "dark", "-black", "YES", "-tab", "subscriptions", "-account", "YES")
+        let channel = app.buttons["NASA"]
+        XCTAssertTrue(channel.waitForExistence(timeout: 40), "There is no row of channels")
+        picture("channels", after: 6)
+        press(.down)
+        press(.right)
+        picture("channels-chosen")
+        press(.select)
+        picture("channels-open", after: 6)
+        XCTAssertFalse(channel.isHittable, "The channel doesn't open")
+        for _ in 0..<4 where !channel.isHittable { press(.menu) }
+        XCTAssertTrue(channel.isHittable, "There is no way back to the channels")
+    }
+
+    func testLibrary() {
+        start("-mode", "dark", "-tab", "library", "-account", "YES")
+        let playlists = app.buttons["Playlists"]
+        XCTAssertTrue(playlists.waitForExistence(timeout: 20), "The library has no playlists")
+        press(.down)
+        press(.right)
+        press(.select)
+        picture("library", after: 2)
+        XCTAssertTrue(app.buttons["Watch later"].exists)
+        XCTAssertTrue(app.buttons["Liked videos"].exists)
+    }
+
+    func testFrench() {
+        start("-mode", "dark", "-tab", "settings", "-AppleLanguages", "(fr)")
+        let words = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Lire la vidéo suivante'")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 20), "The settings are not in French")
+        picture("french")
+    }
+
     /// A video YouTube refuses here has to end in words and a way out, not in a black screen.
     func testRefusedVideo() {
         start("-mode", "dark")
