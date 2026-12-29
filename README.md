@@ -8,6 +8,13 @@ Unofficial. Not connected to YouTube or Google.
 
 > **Early version.** It was only tried in a simulator so far. Please [tell me](https://github.com/TrapNewz/RustTube-TV/issues) how it runs on your Apple TV.
 
+![Home with topics, videos and Shorts](docs/pictures/home.jpg)
+
+<p>
+  <img src="docs/pictures/channel.jpg" width="49%" alt="A channel with its newest videos">
+  <img src="docs/pictures/settings.jpg" width="49%" alt="The settings">
+</p>
+
 ## What it does
 
 - **Your YouTube:** recommendations, subscriptions, history and playlists, or no account at all
