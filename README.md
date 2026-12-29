@@ -1,0 +1,44 @@
+<img src="docs/crab.png" width="96" alt="A crab with a play button for a body">
+
+# RustTube TV
+
+A YouTube app for Apple TV, made for the remote. No ads, your normal YouTube account, and the same quick Rust core as [RustTube for iPhone](https://github.com/TrapNewz/RustTube-iOS).
+
+Unofficial. Not connected to YouTube or Google.
+
+> **Early version.** It was only tried in a simulator so far. Please [tell me](https://github.com/TrapNewz/RustTube-TV/issues) how it runs on your Apple TV.
+
+## What it does
+
+- **Your YouTube:** recommendations, subscriptions, history and playlists, or no account at all
+- **Signing in** with a code on your phone. The app never sees your password
+- **No ads:** they are never asked for
+- **Apple's own player:** captions, languages, speed, quality and chapters
+- Goes on where you stopped, and plays the next video by itself
+- Up to 1080p. YouTube's 4K comes in formats an Apple TV can't play this way
+
+There are no downloads, no comments and no SponsorBlock.
+
+## Install
+
+Needs tvOS 18 or newer, and a computer. Apple does not allow apps like this in the App Store.
+
+1. Download `RustTubeTV.ipa` from the [releases](https://github.com/TrapNewz/RustTube-TV/releases). It is not signed.
+2. Install it with a tool that signs apps for Apple TV, for example Sideloadly.
+
+The app tells you when there is a new version. It only looks here, and the iPhone app only looks at its own list, so the two never mix up.
+
+## Build it yourself
+
+Needs a Mac with Xcode 26, [Rust](https://rustup.rs) and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The core and everything without a screen come from RustTube-iOS, in the folder `shared`.
+
+```bash
+git clone --recurse-submodules https://github.com/TrapNewz/RustTube-TV
+cd RustTube-TV
+rustup target add aarch64-apple-tvos aarch64-apple-tvos-sim
+cargo build --release --manifest-path shared/Cargo.toml --target-dir target --target aarch64-apple-tvos --target aarch64-apple-tvos-sim
+xcodegen
+open RustTubeTV.xcodeproj
+```
+
+Made with Claude. GPL-3.0.
