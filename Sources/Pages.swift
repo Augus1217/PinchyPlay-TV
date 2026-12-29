@@ -236,6 +236,8 @@ struct SearchPage: View {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
             let words = words
+            // One of the proposals was pressed: they stay, or the chosen button would go away.
+            guard words != asked else { return }
             // Slow suggestions must not hold up the search.
             async let new = YouTube.shared.suggestions(for: words)
             try? await Task.sleep(for: .milliseconds(350))
@@ -284,7 +286,10 @@ struct MinePage: View {
     private var wish: String { "\(account.round) \(page)" }
 
     var body: some View {
-        FeedPage(list: list, retry: { load() }, more: { list.more(kind: "minemore", account: true) }) {
+        FeedPage(
+            list: list, isInOrder: Item.isPrivate(page), retry: { load() },
+            more: { [page] in list.more(kind: "minemore", account: true) { page == "playlists" ? $0.playlists : $0 } }
+        ) {
             Heading(words: title)
             if !account.isSignedIn {
                 SignInCard()
@@ -293,7 +298,11 @@ struct MinePage: View {
             } else {
                 Pills {
                     ForEach(pages, id: \.id) { one in
-                        Button(said(one.name)) { page = one.id }.buttonStyle(Pill(isOn: page == one.id))
+                        Button(said(one.name)) {
+                            // A second press looks for something new.
+                            if page == one.id { load(keeps: true) } else { page = one.id }
+                        }
+                        .buttonStyle(Pill(isOn: page == one.id))
                     }
                 }
             }
@@ -311,6 +320,7 @@ struct MinePage: View {
 
     private func load(keeps: Bool = false) {
         (shown, since) = (wish, Date())
+        if page == "subscriptions" { Subscribed.shared.load(again: keeps) }
         list.load(keeps: keeps) { [page] in
             let key = try await Account.shared.key()
             switch page {
@@ -337,6 +347,9 @@ private struct ChannelRow: View {
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
                 .focusSection()
+            } else if subscribed.isLoading {
+                // Keeps the place, or the videos below would jump under the remote.
+                Color.clear.frame(height: 232)
             }
         }
         .task { subscribed.load() }
@@ -384,7 +397,8 @@ struct ChannelPage: View {
         isSubscribed = nil
         guard account.isSignedIn, let id = channel.id, let key = try? await account.key() else { return }
         let found = await YouTube.shared.standing(nil, channel: id, key: key)
-        if !Task.isCancelled { withAnimation(Motion.effect) { isSubscribed = found?.subscribed ?? false } }
+        // No answer doesn't mean no.
+        if let found, !Task.isCancelled { withAnimation(Motion.effect) { isSubscribed = found.subscribed ?? false } }
     }
 
     private func subscribe(_ on: Bool) {
@@ -394,6 +408,7 @@ struct ChannelPage: View {
         Task {
             do {
                 try await YouTube.shared.subscribe(to: id, on, key: account.key())
+                Subscribed.shared.changed(channel, isSubscribed: on)
             } catch {
                 isSubscribed = before
             }
@@ -415,12 +430,19 @@ struct PlaylistPage: View {
         FeedPage(list: list, isInOrder: true, retry: { load() }, more: { list.morePlaylist() }) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(item.title).font(.google(46, .bold)).foregroundStyle(palette[.onSurface]).lineLimit(2)
-                Text(([item.channel?.name, item.length].compactMap { $0 } + (list.feed.about ?? [])).joined(separator: " · "))
+                Text(about.joined(separator: " · "))
                     .font(.google(27))
                     .foregroundStyle(palette[.onSurfaceVariant])
             }
         }
         .task { if list.feed.isEmpty { load() } }
+    }
+
+    /// The page itself knows more than the card did.
+    private var about: [String] {
+        let name = [item.channel?.name].compactMap { $0 }
+        if let about = list.feed.about, !about.isEmpty { return name + about }
+        return name + [item.length].compactMap { $0 }
     }
 
     private func load() { list.load(playlist: item.id) }

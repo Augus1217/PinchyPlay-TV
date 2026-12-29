@@ -619,7 +619,9 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             // Without a history YouTube doesn't get to know which video is open.
             let found = await YouTube.shared.standing(Account.shared.keepsHistory ? id : nil, channel: channel, key: key)
             guard item?.id == id, standing == nil else { return }
-            standing = found ?? Standing()
+            // No answer doesn't mean no.
+            guard let found else { return }
+            standing = found
             makeMenus()
         }
     }
@@ -646,7 +648,11 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
 
     private func subscribe(_ on: Bool) {
         guard let channel = item?.channel?.id else { return }
-        change(Standing(subscribed: on, opinion: standing?.opinion)) { try await YouTube.shared.subscribe(to: channel, on, key: $0) }
+        let whole = item?.channel
+        change(Standing(subscribed: on, opinion: standing?.opinion)) {
+            try await YouTube.shared.subscribe(to: channel, on, key: $0)
+            if let whole { await Subscribed.shared.changed(whole, isSubscribed: on) }
+        }
     }
 
     /// Only with a history: without one YouTube doesn't get to know what is open.
@@ -676,7 +682,8 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
 
     private func startHistory() {
         guard let item, history == nil else { return }
-        Watched.add(item.id)
+        // With an account YouTube keeps that, if it is wanted.
+        if !Account.shared.isSignedIn { Watched.add(item.id) }
         guard let asking else { return }
         let play = String((0..<16).map { _ in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_".randomElement()! })
         Task {

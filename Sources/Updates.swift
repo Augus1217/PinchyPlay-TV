@@ -92,7 +92,7 @@ final class Updates {
         let ready = all.filter { !$0.draft && $0.tag_name.hasPrefix("v") && $0.assets.contains { $0.name == "RustTubeTV.ipa" } }
         guard let newest = ready.max(by: { $0.tag_name.compare($1.tag_name, options: .numeric) == .orderedAscending }) else { return nil }
         // Only the lines about what is new. The rest of the page is about installing.
-        let news = (newest.body ?? "").split(separator: "\n").filter { $0.hasPrefix("- ") }.prefix(6)
+        let news = (newest.body ?? "").split(whereSeparator: \.isNewline).filter { $0.hasPrefix("- ") }.prefix(6)
         return Version(number: String(newest.tag_name.dropFirst()), news: news.joined(separator: "\n"))
     }
 }

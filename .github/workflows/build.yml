@@ -110,4 +110,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: files
-      - run: ./tools/handout.sh files RustTubeTV.ipa tv-pictures
+      # Publish only takes files that every walk was fine with.
+      - if: needs.tv.result == 'success'
+        run: git rev-parse 'HEAD^{tree}' > files/checked.txt
+      - run: ./tools/handout.sh files RustTubeTV.ipa tv-pictures checked.txt

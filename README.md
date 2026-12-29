@@ -35,8 +35,10 @@ Needs a Mac with Xcode 26, [Rust](https://rustup.rs) and [XcodeGen](https://gith
 ```bash
 git clone --recurse-submodules https://github.com/TrapNewz/RustTube-TV
 cd RustTube-TV
+cd shared
 rustup target add aarch64-apple-tvos aarch64-apple-tvos-sim
-cargo build --release --manifest-path shared/Cargo.toml --target-dir target --target aarch64-apple-tvos --target aarch64-apple-tvos-sim
+cargo build --release --target-dir ../target --target aarch64-apple-tvos --target aarch64-apple-tvos-sim
+cd ..
 xcodegen
 open RustTubeTV.xcodeproj
 ```

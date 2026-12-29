@@ -81,6 +81,8 @@ private struct Main: View {
     @State private var cinema = Cinema.shared
     @State private var account = Account.shared
     @State private var updates = Updates.shared
+    /// Another page covers this one, or is still on its way out.
+    @State private var isCovered = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -102,12 +104,18 @@ private struct Main: View {
             Tab("Settings", systemImage: "gearshape.fill", value: Stage.Tab.settings) { Pages(tab: .settings) { SettingsPage() } }
         }
         .fullScreenCover(isPresented: $cinema.isOpen, onDismiss: closed) { CinemaPage().themed() }
-        .fullScreenCover(isPresented: $stage.isSigningIn, onDismiss: { account.stopSigningIn() }) { SignInPage().themed() }
+        .fullScreenCover(isPresented: $stage.isSigningIn, onDismiss: {
+            account.stopSigningIn()
+            isCovered = false
+        }) { SignInPage().themed() }
         .onChange(of: account.isSignedIn) { _, isIn in if isIn { stage.isSigningIn = false } }
+        .onChange(of: cinema.isOpen || stage.isSigningIn) { _, isOver in if isOver { isCovered = true } }
+        // What is open can belong to the account that is gone.
+        .onChange(of: account.round) { stage.paths = [:] }
         // Never over a video: it waits until that is closed.
         .alert(
             "RustTube TV \(updates.offer?.number ?? "") is here",
-            isPresented: Binding(get: { updates.offer != nil && !cinema.isOpen && !stage.isSigningIn }, set: { if !$0 { updates.wasShown() } })
+            isPresented: Binding(get: { updates.offer != nil && !isCovered }, set: { if !$0 { updates.wasShown() } })
         ) {
             Button("OK") {}
             Button("Don't tell me about updates") { updates.tells = false }
@@ -131,7 +139,7 @@ private struct Main: View {
 
     private func closed() {
         cinema.wasClosed()
-        HomePage.refreshIfOld()
+        isCovered = false
     }
 }
 
