@@ -67,6 +67,8 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     /// The video goes on in the corner of the television.
     @ObservationIgnored private var isInCorner = false
     @ObservationIgnored private var offersNext = false
+    /// The part of SponsorBlock that has a button at the moment.
+    @ObservationIgnored private var shownOffer: Sponsor.Offer?
 
     /// The ways to play one video, best first. If one fails, the next is tried.
     private enum Way {
@@ -128,6 +130,11 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             guard let self, isReady, isWaiting else { return }
             withAnimation(Motion.effect) { self.isWaiting = false }
         }.store(in: &watching)
+        Sponsor.shared.seek = { [weak self] time in
+            guard let self, !isLive else { return }
+            let end = length > 1 ? min(time, length - 0.5) : time
+            player.seek(to: CMTime(seconds: end, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
         player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 5), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.passed(time.seconds) }
         }
@@ -150,6 +157,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         describe()
         makeMenus()
         askAccount(new.id, follows: !fromStart)
+        Sponsor.shared.open(new.live ? nil : new.id)
         load(new)
         Task {
             guard let address = new.thumbnail, let picture = await Pictures.shared.picture(address, width: 640) else { return }
@@ -193,6 +201,8 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         (renewing, isExact, staysPaused, hasChosenCaption) = (nil, false, false, false)
         player.defaultRate = 1
         words.say(nil)
+        Sponsor.shared.open(nil)
+        shownOffer = nil
         screen.contextualActions = []
     }
 
@@ -393,8 +403,11 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             Places.shared.keep(item, at: now, of: length, isLeaving: false)
         }
         report(isLast: false)
+        Sponsor.shared.pass(now)
         let isNearEnd = !isLive && length > 60 && now > length - 15 && now < length
-        if isNearEnd != offersNext { offerNext(isNearEnd) }
+        guard isNearEnd != offersNext || Sponsor.shared.offer != shownOffer else { return }
+        (offersNext, shownOffer) = (isNearEnd, Sponsor.shared.offer)
+        makeOffers()
     }
 
     private func sayLine() {
@@ -420,12 +433,20 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         open(next, then: Array(queue.dropFirst()), fromStart: false, inCorner: isInCorner && !isOpen)
     }
 
-    private func offerNext(_ isOn: Bool) {
-        offersNext = isOn
-        guard isOn, let next else { return screen.contextualActions = [] }
-        screen.contextualActions = [
-            UIAction(title: String(localized: "Next: \(next.title)"), image: UIImage(systemName: "forward.end.fill")) { [weak self] _ in self?.playNext() },
-        ]
+    /// The buttons over the video: a part to skip or to bring back, and the next video.
+    private func makeOffers() {
+        var offers: [UIAction] = []
+        if let shownOffer {
+            let name = Sponsor.shared.name(of: shownOffer.part.kind)
+            let words = shownOffer.isSkipped ? String(localized: "Skipped: \(name)") : String(localized: "Skip: \(name)")
+            offers.append(UIAction(title: words, image: UIImage(systemName: shownOffer.isSkipped ? "arrow.uturn.backward" : "forward.end.fill")) { _ in
+                Sponsor.shared.answer()
+            })
+        }
+        if offersNext, let next {
+            offers.append(UIAction(title: String(localized: "Next: \(next.title)"), image: UIImage(systemName: "forward.end.fill")) { [weak self] _ in self?.playNext() })
+        }
+        screen.contextualActions = offers
     }
 
     private func finish() {

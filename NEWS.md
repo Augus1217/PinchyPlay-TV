@@ -2,6 +2,10 @@
 
 The Publish button copies the part of the newest version into the release.
 
+## 0.1.2
+
+- SponsorBlock is built in: turn it on in the settings
+
 ## 0.1.1
 
 - Your channels with their pictures above the subscriptions

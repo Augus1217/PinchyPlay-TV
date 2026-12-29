@@ -21,10 +21,11 @@ Unofficial. Not connected to YouTube or Google.
 - **Signing in** with a code on your phone. The app never sees your password
 - **No ads:** they are never asked for
 - **Apple's own player:** captions, languages, speed, quality and chapters
+- **SponsorBlock:** jumps over paid parts and more, off until you turn it on
 - Goes on where you stopped, and plays the next video by itself
 - Up to 1080p. YouTube's 4K comes in formats an Apple TV can't play this way
 
-There are no downloads, no comments and no SponsorBlock.
+There are no downloads and no comments.
 
 ## Install
 
