@@ -1,4 +1,4 @@
-// RustTube for Apple TV. The Rust core, the account and the loading are the iPhone app's
+// PinchyPlay for Apple TV. The Rust core, the account and the loading are the iPhone app's
 // (in the folder `shared`, see project.yml), the screens are made for a remote.
 
 import AVFoundation
@@ -117,13 +117,13 @@ private struct Main: View {
         }
         // Never over a video: it waits until that is closed.
         .alert(
-            "RustTube TV \(updates.offer?.number ?? "") is here",
+            "PinchyPlay TV \(updates.offer?.number ?? "") is here",
             isPresented: Binding(get: { updates.offer != nil && !isCovered }, set: { if !$0 { updates.wasShown() } })
         ) {
             Button("OK") {}
             Button("Don't tell me about updates") { updates.tells = false }
         } message: {
-            Text("\(updates.offer?.news ?? "")\n\ngithub.com/TrapNewz/RustTube-TV")
+            Text("\(updates.offer?.news ?? "")\n\ngithub.com/TrapNewz/PinchyPlay-TV")
         }
         .task(id: phase) {
             guard phase == .active else { return }

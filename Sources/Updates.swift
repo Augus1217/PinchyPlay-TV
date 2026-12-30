@@ -1,5 +1,5 @@
 // Looks whether there is a newer version of this app, and only of this one: the iPhone app
-// has a list of its own. The answer comes from the releases of RustTube-TV.
+// has a list of its own. The answer comes from the releases of PinchyPlay-TV.
 
 import Observation
 import SwiftUI
@@ -27,7 +27,7 @@ final class Updates {
     }
 
     static let mine = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-    nonisolated private static let releases = URL(string: "https://api.github.com/repos/TrapNewz/RustTube-TV/releases?per_page=10")!
+    nonisolated private static let releases = URL(string: "https://api.github.com/repos/TrapNewz/PinchyPlay-TV/releases?per_page=10")!
 
     var words: String {
         switch state {
@@ -89,7 +89,7 @@ final class Updates {
               let all = try? JSONDecoder().decode([Release].self, from: data)
         else { return nil }
         // Only a version with the app in it, and never one that is not out yet.
-        let ready = all.filter { !$0.draft && $0.tag_name.hasPrefix("v") && $0.assets.contains { $0.name == "RustTubeTV.ipa" } }
+        let ready = all.filter { !$0.draft && $0.tag_name.hasPrefix("v") && $0.assets.contains { $0.name.hasSuffix(".ipa") } }
         guard let newest = ready.max(by: { $0.tag_name.compare($1.tag_name, options: .numeric) == .orderedAscending }) else { return nil }
         // Only the lines about what is new. The rest of the page is about installing.
         let news = (newest.body ?? "").split(whereSeparator: \.isNewline).filter { $0.hasPrefix("- ") }.prefix(6)

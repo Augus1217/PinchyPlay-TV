@@ -1,12 +1,12 @@
 <img src="docs/crab.png" width="96" alt="A crab with a play button for a body">
 
-# RustTube TV
+# PinchyPlay TV
 
-A YouTube app for Apple TV, made for the remote. No ads, your normal YouTube account, and the same quick Rust core as [RustTube for iPhone](https://github.com/TrapNewz/RustTube-Mobile).
+A YouTube app for Apple TV, made for the remote. No ads, your normal YouTube account, and the same quick Rust core as [PinchyPlay for iPhone](https://github.com/TrapNewz/PinchyPlay).
 
-Unofficial. Not connected to YouTube or Google.
+Unofficial. Not connected to YouTube or Google. Its name was RustTube TV until version 0.3.7.
 
-> **Early version.** It was only tried in a simulator so far. Please [tell me](https://github.com/TrapNewz/RustTube-TV/issues) how it runs on your Apple TV.
+> **Early version.** It was only tried in a simulator so far. Please [tell me](https://github.com/TrapNewz/PinchyPlay-TV/issues) how it runs on your Apple TV.
 
 ![Home with topics, videos and Shorts](docs/pictures/home.jpg)
 
@@ -31,18 +31,18 @@ There are no downloads and no comments.
 
 Needs tvOS 18 or newer, and a computer. Apple does not allow apps like this in the App Store.
 
-1. Download `RustTubeTV.ipa` from the [releases](https://github.com/TrapNewz/RustTube-TV/releases). It is not signed.
+1. Download `PinchyPlayTV.ipa` from the [releases](https://github.com/TrapNewz/PinchyPlay-TV/releases). It is not signed.
 2. Install it with a tool that signs apps for Apple TV, for example Sideloadly.
 
 The app tells you when there is a new version. It only looks here, and the iPhone app only looks at its own list, so the two never mix up.
 
 ## Build it yourself
 
-Needs a Mac with Xcode 26, [Rust](https://rustup.rs) and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The core and everything without a screen come from RustTube-Mobile, in the folder `shared`.
+Needs a Mac with Xcode 26, [Rust](https://rustup.rs) and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The core and everything without a screen come from the iPhone app, in the folder `shared`.
 
 ```bash
-git clone --recurse-submodules https://github.com/TrapNewz/RustTube-TV
-cd RustTube-TV
+git clone --recurse-submodules https://github.com/TrapNewz/PinchyPlay-TV
+cd PinchyPlay-TV
 cd shared
 rustup target add aarch64-apple-tvos aarch64-apple-tvos-sim
 cargo build --release --target-dir ../target --target aarch64-apple-tvos --target aarch64-apple-tvos-sim

@@ -26,7 +26,7 @@ struct SettingsPage: View {
                         switcher("Watch history", "Videos you watch go into your YouTube history and shape your recommendations.", $account.keepsHistory)
                     } else {
                         Button { Stage.shared.isSigningIn = true } label: {
-                            Row(name: "Sign in", words: "With a code on your phone. RustTube never sees your password.")
+                            Row(name: "Sign in", words: "With a code on your phone. PinchyPlay never sees your password.")
                         }
                         switcher("Remember videos here", "The last 30, for recommendations without an account.", $keepsWatched)
                     }
@@ -68,12 +68,12 @@ struct SettingsPage: View {
                     if theme.movement != .off { switcher("Dancing crab", "Next to the name on Home.", $crabDances) }
                 }
                 group("Updates") {
-                    Button { Task { await updates.check() } } label: { Row(name: "Look for a new version", words: "Only of this app, at github.com/TrapNewz/RustTube-TV.", value: updates.words) }
+                    Button { Task { await updates.check() } } label: { Row(name: "Look for a new version", words: "Only of this app, at github.com/TrapNewz/PinchyPlay-TV.", value: updates.words) }
                     switcher("Tell me about new versions", "Looks once a day and says so once.", $updates.tells)
                 }
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("RustTube TV \(Self.version)").font(.google(27, .semibold)).foregroundStyle(palette[.onSurface])
-                    Text("Free and open source: github.com/TrapNewz/RustTube-TV\nUnofficial, not connected to YouTube or Google.\nSponsorBlock: sponsor.ajay.app, CC BY-NC-SA 4.0")
+                    Text("PinchyPlay TV \(Self.version)").font(.google(27, .semibold)).foregroundStyle(palette[.onSurface])
+                    Text("Free and open source: github.com/TrapNewz/PinchyPlay-TV\nUnofficial, not connected to YouTube or Google.\nSponsorBlock: sponsor.ajay.app, CC BY-NC-SA 4.0")
                         .font(.google(23))
                         .foregroundStyle(palette[.onSurfaceVariant])
                 }
@@ -222,7 +222,7 @@ struct SignInPage: View {
                 Text("Sign in with your phone").font(.google(50, .bold)).foregroundStyle(palette[.onSurface])
                 Text("1. Scan the picture, or open \(Self.short(code.address))\n2. Type in this code:").font(.google(30)).foregroundStyle(palette[.onSurfaceVariant])
                 Text(code.user).font(.google(84, .bold).monospaced()).foregroundStyle(palette[.primary])
-                Text("This page goes away by itself when it worked. Google asks for your password, RustTube never sees it.")
+                Text("This page goes away by itself when it worked. Google asks for your password, PinchyPlay never sees it.")
                     .font(.google(25))
                     .foregroundStyle(palette[.onSurfaceVariant])
             }
