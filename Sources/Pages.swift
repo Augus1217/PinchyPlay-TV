@@ -202,7 +202,7 @@ struct HomePage: View {
         FeedPage(list: store.list, retry: { store.load(keeps: !store.list.feed.isEmpty) }, more: { store.more() }) {
             HStack(spacing: 24) {
                 DancingCrab()
-                Text("RustTube").font(.google(46, .bold)).foregroundStyle(palette[.onSurface])
+                Text("PinchyPlay").font(.google(46, .bold)).foregroundStyle(palette[.onSurface])
                 Spacer()
                 if !account.isSignedIn { Button("Sign in") { Stage.shared.isSigningIn = true }.buttonStyle(Pill(isOn: true)) }
             }

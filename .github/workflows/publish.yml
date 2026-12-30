@@ -60,5 +60,7 @@ jobs:
             echo "NEWS.md says nothing about $version."
             exit 1
           fi
-          printf 'For Apple TV with tvOS 18 or newer. Test version. Unofficial, not connected to YouTube or Google.\n\nIt is not signed. Install it with a tool that signs apps for Apple TV, for example Sideloadly on a computer.\n\n**New in %s**\n%s\n' "$version" "$news" > notes.md
-          gh release create "v$version" files/RustTubeTV.ipa --prerelease --target "$GITHUB_SHA" --title "RustTube TV $version (test version)" --notes-file notes.md
+          printf 'For Apple TV with tvOS 18 or newer. Test version. Unofficial, not connected to YouTube or Google.\n\nIt is not signed. Install it with a tool that signs apps for Apple TV, for example Sideloadly on a computer. Both files are the same: the one with the old name is there so that older versions of the app find the update.\n\n**New in %s**\n%s\n' "$version" "$news" > notes.md
+          cp files/RustTubeTV.ipa files/PinchyPlayTV.ipa
+          # Versions before 0.3.9 only know the old name, and would never hear of this one.
+          gh release create "v$version" files/PinchyPlayTV.ipa files/RustTubeTV.ipa --prerelease --target "$GITHUB_SHA" --title "PinchyPlay TV $version (test version)" --notes-file notes.md
