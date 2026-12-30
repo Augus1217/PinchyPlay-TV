@@ -20,6 +20,7 @@ targets:
       - path: shared/app/Sources/Opened.swift
       - path: shared/app/Sources/Pictures.swift
       - path: shared/app/Sources/Places.swift
+      - path: shared/app/Sources/Recovery.swift
       - path: shared/app/Sources/Sponsor.swift
       - path: shared/app/Sources/Stores.swift
       - path: shared/app/Sources/Theme.swift
@@ -40,8 +41,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.trapnewz.rusttube.tv
-        MARKETING_VERSION: 0.1.2
-        CURRENT_PROJECT_VERSION: 3
+        MARKETING_VERSION: 0.1.3
+        CURRENT_PROJECT_VERSION: 4
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "3"
         ASSETCATALOG_COMPILER_APPICON_NAME: App Icon & Top Shelf Image

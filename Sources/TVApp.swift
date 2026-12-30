@@ -52,7 +52,7 @@ final class Stage {
         switch item.kind {
         case .video, .short: Cinema.shared.open(item, then: rest)
         case .playlist: show(.playlist(item))
-        case .channel: show(.channel(item.channel ?? Channel(name: item.title, id: item.id, avatar: item.thumbnail, verified: false)))
+        case .channel: show(.channel(item.channel.flatMap { $0.id == nil ? nil : $0 } ?? Channel(name: item.title, id: item.id, avatar: item.thumbnail, verified: false)))
         }
     }
 }
@@ -111,7 +111,10 @@ private struct Main: View {
         .onChange(of: account.isSignedIn) { _, isIn in if isIn { stage.isSigningIn = false } }
         .onChange(of: cinema.isOpen || stage.isSigningIn) { _, isOver in if isOver { isCovered = true } }
         // What is open can belong to the account that is gone.
-        .onChange(of: account.round) { stage.paths = [:] }
+        .onChange(of: account.round) {
+            stage.paths = [:]
+            cinema.accountChanged()
+        }
         // Never over a video: it waits until that is closed.
         .alert(
             "RustTube TV \(updates.offer?.number ?? "") is here",

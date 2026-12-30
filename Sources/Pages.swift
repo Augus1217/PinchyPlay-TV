@@ -164,15 +164,22 @@ struct HomePage: View {
     /// Yesterday's recommendations are of no use.
     static func refreshIfOld() {
         let store = HomeStore.shared
-        guard store.asked != .distantPast, -store.asked.timeIntervalSinceNow > 3600 else { return }
+        guard store.asked != .distantPast, store.list.problem != nil || -store.asked.timeIntervalSinceNow > 3600 else { return }
         guard !Cinema.shared.isOpen else { return isOverdue = true }
         isOverdue = false
         store.load(keeps: true)
         Places.shared.askYouTube()
+        Task {
+            // The internet can come back a moment after the Apple TV.
+            await store.list.wait()
+            guard store.list.problem != nil else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if store.list.problem != nil { store.load(keeps: true) }
+        }
     }
 
     var body: some View {
-        FeedPage(list: store.list, retry: { store.load() }, more: { store.more() }) {
+        FeedPage(list: store.list, retry: { store.load(keeps: !store.list.feed.isEmpty) }, more: { store.more() }) {
             HStack(spacing: 24) {
                 Image("Crab").resizable().scaledToFit().frame(height: 72).accessibilityHidden(true)
                 Text("RustTube").font(.google(46, .bold)).foregroundStyle(palette[.onSurface])
@@ -332,8 +339,14 @@ struct MinePage: View {
                 return list.clear()
             }
             let isSame = wish == shown
-            guard !isSame || list.feed.isEmpty || -since.timeIntervalSinceNow > 3600 else { return }
+            guard !isSame || list.feed.isEmpty || list.problem != nil || -since.timeIntervalSinceNow > 3600 else { return }
             load(keeps: isSame)
+            guard isSame else { return }
+            // The internet can come back a moment after the Apple TV.
+            await list.wait()
+            guard list.problem != nil, !Task.isCancelled else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled, list.problem != nil { load(keeps: true) }
         }
     }
 
@@ -410,6 +423,8 @@ struct ChannelPage: View {
         }
         .task { if list.feed.isEmpty { load() } }
         .task(id: account.isSignedIn) { await learn() }
+        // The player over this page changed it.
+        .onChange(of: channel.id.flatMap { Subscribed.shared.told[$0] }) { _, new in if let new { isSubscribed = new } }
     }
 
     private func learn() async {
