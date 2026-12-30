@@ -62,7 +62,7 @@ struct Card: View {
     var body: some View {
         switch item.kind {
         case .channel: ChannelCard(item: item)
-        case .short: ShortCard(item: item)
+        case .short: ShortCard(item: item, rest: rest)
         case .video, .playlist: VideoCard(item: item, rest: rest)
         }
     }
@@ -93,10 +93,11 @@ struct VideoCard: View {
 
 private struct ShortCard: View {
     var item: Item
+    var rest: [Item] = []
     private let width: CGFloat = 230
 
     var body: some View {
-        Button { Stage.shared.open(item) } label: {
+        Button { Stage.shared.open(item, then: rest) } label: {
             VStack(alignment: .leading, spacing: 18) {
                 Picture(address: item.thumbnail, width: width * 1.8)
                     .frame(width: width, height: width * 16 / 9)
@@ -105,7 +106,7 @@ private struct ShortCard: View {
             }
         }
         .buttonStyle(Bare())
-        .modifier(MoreToDo(item: item))
+        .modifier(MoreToDo(item: item, rest: rest))
         .accessibilityElement(children: .combine)
     }
 }

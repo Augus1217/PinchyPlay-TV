@@ -229,6 +229,23 @@ final class RemoteTests: XCTestCase {
         XCTAssertTrue(app.buttons["Liked videos"].exists)
     }
 
+    func testSponsorBlock() {
+        start("-mode", "dark", "-tab", "settings", "-sponsorBlock", "YES")
+        let kind = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Paid advertising'")).firstMatch
+        XCTAssertTrue(kind.waitForExistence(timeout: 20), "There is nothing to choose for SponsorBlock")
+        // A row with a menu doesn't say its words while it has the focus. But it is where they are.
+        func isChosen() -> Bool { chosen.frame.insetBy(dx: -10, dy: -10).contains(CGPoint(x: kind.frame.midX, y: kind.frame.midY)) }
+        var way: [String] = []
+        for _ in 0..<20 where !isChosen() {
+            press(.down)
+            way.append("\(chosen.label) \(chosen.frame)")
+        }
+        picture("sponsorblock-chosen")
+        XCTAssertTrue(isChosen(), "The remote doesn't get to the kinds at \(kind.frame). It went to: \(way.joined(separator: " | "))")
+        press(.select)
+        picture("sponsorblock")
+    }
+
     func testFrench() {
         start("-mode", "dark", "-tab", "settings", "-AppleLanguages", "(fr)")
         let words = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Lire la vidéo suivante'")).firstMatch

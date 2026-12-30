@@ -80,6 +80,8 @@ struct FeedPage<Top: View>: View {
                         .font(.google(30))
                         .foregroundStyle(palette[.onSurfaceVariant])
                         .frame(maxWidth: .infinity, minHeight: 260)
+                        // Without anything to choose the remote would only lead out of the app.
+                        .focusable()
                 }
             }
             .padding(.bottom, 60)
@@ -88,10 +90,17 @@ struct FeedPage<Top: View>: View {
         .background { palette[.surface].ignoresSafeArea() }
     }
 
+    /// The whole list and not only this part of it: YouTube puts Shorts in between.
+    private func rest(after item: Item) -> [Item] {
+        guard isInOrder else { return [] }
+        let all = list.feed.blocks.filter { $0.layout == .list }.flatMap(\.items).filter { !Watching.shared.hidesShorts || $0.kind != .short }
+        return Array(all.drop { $0.id != item.id }.dropFirst())
+    }
+
     private func grid(_ items: [Item], _ last: Set<String>) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(Size.card), spacing: Size.gap, alignment: .top), count: Self.columns), alignment: .leading, spacing: 56) {
             ForEach(items) { item in
-                Card(item: item, rest: isInOrder ? Array(items.drop { $0.id != item.id }.dropFirst()) : [])
+                Card(item: item, rest: rest(after: item))
                     // The next part is asked for before anyone gets to the end.
                     .onAppear { if last.contains(item.id) { more() } }
             }
@@ -147,10 +156,17 @@ struct HomePage: View {
     @State private var watching = Watching.shared
     @Environment(\.palette) private var palette
 
+    /// The Apple TV slept while a video was open. Then the list waits until that is closed.
+    private static var isOverdue = false
+
+    static func refreshIfOverdue() { if isOverdue { refreshIfOld() } }
+
     /// Yesterday's recommendations are of no use.
     static func refreshIfOld() {
         let store = HomeStore.shared
-        guard store.asked != .distantPast, -store.asked.timeIntervalSinceNow > 3600, !Cinema.shared.isOpen else { return }
+        guard store.asked != .distantPast, -store.asked.timeIntervalSinceNow > 3600 else { return }
+        guard !Cinema.shared.isOpen else { return isOverdue = true }
+        isOverdue = false
         store.load(keeps: true)
         Places.shared.askYouTube()
     }
@@ -283,6 +299,8 @@ struct MinePage: View {
         _page = State(initialValue: pages[0].id)
     }
 
+    @Environment(\.scenePhase) private var phase
+
     private var wish: String { "\(account.round) \(page)" }
 
     var body: some View {
@@ -307,7 +325,8 @@ struct MinePage: View {
                 }
             }
         }
-        .task(id: wish) {
+        // Also when the Apple TV wakes up with this page open.
+        .task(id: "\(wish) \(phase == .active)") {
             guard account.isSignedIn else {
                 shown = ""
                 return list.clear()

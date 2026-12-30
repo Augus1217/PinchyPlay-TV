@@ -2,7 +2,7 @@
 
 # RustTube TV
 
-A YouTube app for Apple TV, made for the remote. No ads, your normal YouTube account, and the same quick Rust core as [RustTube for iPhone](https://github.com/TrapNewz/RustTube-iOS).
+A YouTube app for Apple TV, made for the remote. No ads, your normal YouTube account, and the same quick Rust core as [RustTube for iPhone](https://github.com/TrapNewz/RustTube-Mobile).
 
 Unofficial. Not connected to YouTube or Google.
 
@@ -21,10 +21,11 @@ Unofficial. Not connected to YouTube or Google.
 - **Signing in** with a code on your phone. The app never sees your password
 - **No ads:** they are never asked for
 - **Apple's own player:** captions, languages, speed, quality and chapters
+- **SponsorBlock:** jumps over paid parts and more, off until you turn it on
 - Goes on where you stopped, and plays the next video by itself
 - Up to 1080p. YouTube's 4K comes in formats an Apple TV can't play this way
 
-There are no downloads, no comments and no SponsorBlock.
+There are no downloads and no comments.
 
 ## Install
 
@@ -37,7 +38,7 @@ The app tells you when there is a new version. It only looks here, and the iPhon
 
 ## Build it yourself
 
-Needs a Mac with Xcode 26, [Rust](https://rustup.rs) and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The core and everything without a screen come from RustTube-iOS, in the folder `shared`.
+Needs a Mac with Xcode 26, [Rust](https://rustup.rs) and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The core and everything without a screen come from RustTube-Mobile, in the folder `shared`.
 
 ```bash
 git clone --recurse-submodules https://github.com/TrapNewz/RustTube-TV

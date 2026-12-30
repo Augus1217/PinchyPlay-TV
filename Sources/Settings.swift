@@ -8,6 +8,7 @@ struct SettingsPage: View {
     @State private var watching = Watching.shared
     @State private var theme = ThemeStore.shared
     @State private var updates = Updates.shared
+    @State private var sponsor = Sponsor.shared
     @State private var keepsWatched = Watched.isKept
     @Environment(\.palette) private var palette
 
@@ -40,6 +41,14 @@ struct SettingsPage: View {
                     }
                     switcher("Hide Shorts", "Leaves them out of every list.", $watching.hidesShorts)
                 }
+                group("SponsorBlock") {
+                    switcher("SponsorBlock", "Jumps over parts that other viewers have marked.", $sponsor.isOn)
+                    if sponsor.isOn {
+                        ForEach(Sponsor.kinds) { kind in
+                            choice(kind.name, kind.words, Binding(get: { sponsor.way(of: kind.id) }, set: { sponsor.set($0, for: kind.id) }), Sponsor.Way.allCases.filter { $0 != .show }) { $0.name }
+                        }
+                    }
+                }
                 group("Look") {
                     choice("Color", "Or the color of the video you watch.", $theme.color, theme.choices.map(\.id).filter { $0 != "custom" }) { id in
                         theme.choices.first { $0.id == id }?.name ?? id
@@ -60,7 +69,7 @@ struct SettingsPage: View {
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     Text("RustTube TV \(Self.version)").font(.google(27, .semibold)).foregroundStyle(palette[.onSurface])
-                    Text("Free and open source: github.com/TrapNewz/RustTube-TV\nUnofficial, not connected to YouTube or Google.")
+                    Text("Free and open source: github.com/TrapNewz/RustTube-TV\nUnofficial, not connected to YouTube or Google.\nSponsorBlock: sponsor.ajay.app, CC BY-NC-SA 4.0")
                         .font(.google(23))
                         .foregroundStyle(palette[.onSurfaceVariant])
                 }

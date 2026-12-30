@@ -1,5 +1,5 @@
 # Builds the app, walks through it with the remote and packs an IPA. The IPA is not
-# signed: tools like Sideloadly do that. The core has its own tests in RustTube-iOS.
+# signed: tools like Sideloadly do that. The core has its own tests in RustTube-Mobile.
 name: Build
 
 on:
@@ -113,4 +113,6 @@ jobs:
       # Publish only takes files that every walk was fine with.
       - if: needs.tv.result == 'success'
         run: git rev-parse 'HEAD^{tree}' > files/checked.txt
-      - run: ./tools/handout.sh files RustTubeTV.ipa tv-pictures checked.txt
+      # Without a free Mac nothing was built. That is no mistake of this step.
+      - if: hashFiles('files/**') != ''
+        run: ./tools/handout.sh files RustTubeTV.ipa tv-pictures checked.txt
