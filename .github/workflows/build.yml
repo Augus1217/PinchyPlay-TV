@@ -18,7 +18,10 @@ concurrency:
 jobs:
   tv:
     name: Apple TV app
-    runs-on: macos-latest
+    # The newest Macs of GitHub are often all taken. These have the Xcode that is needed, too.
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 45
     env:
       TVOS_DEPLOYMENT_TARGET: "18.0"
