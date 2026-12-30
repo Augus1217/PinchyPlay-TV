@@ -233,8 +233,11 @@ final class RemoteTests: XCTestCase {
         start("-mode", "dark", "-tab", "settings", "-sponsorBlock", "YES")
         let kind = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Paid advertising'")).firstMatch
         XCTAssertTrue(kind.waitForExistence(timeout: 20), "There is nothing to choose for SponsorBlock")
-        for _ in 0..<16 where !kind.hasFocus { press(.down) }
-        XCTAssertTrue(kind.hasFocus, "The remote doesn't get to the kinds")
+        // The words are a thing of their own next to the button that has the focus.
+        for _ in 0..<20 where !chosen.label.contains("Paid advertising") { press(.down) }
+        picture("sponsorblock-chosen")
+        XCTAssertTrue(chosen.label.contains("Paid advertising"), "The remote doesn't get to the kinds, but to \(chosen.label)")
+        press(.select)
         picture("sponsorblock")
     }
 
