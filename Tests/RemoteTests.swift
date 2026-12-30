@@ -10,7 +10,8 @@ final class RemoteTests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = true }
 
     private func start(_ arguments: String...) {
-        app.launchArguments = arguments
+        // Xcode waits until nothing moves, and the crab never stops.
+        app.launchArguments = arguments.contains("-crabDances") ? arguments : arguments + ["-crabDances", "NO"]
         app.launch()
     }
 
@@ -58,6 +59,16 @@ final class RemoteTests: XCTestCase {
         picture("home-further")
         press(.up, 6)
         picture("home-back-up")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// It dances, and the remote still gets everywhere.
+    func testCrab() {
+        start("-mode", "dark", "-crabDances", "YES")
+        picture("crab-1", after: 12)
+        picture("crab-2", after: 0.7)
+        press(.right)
+        picture("crab-search", after: 3)
         XCTAssertEqual(app.state, .runningForeground)
     }
 

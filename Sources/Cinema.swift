@@ -42,6 +42,8 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     @ObservationIgnored private var isExact = false
     /// Someone paused it, so it must not start by itself after loading again.
     @ObservationIgnored private var staysPaused = false
+    /// The app stops a video itself for a moment, see `takeOver`.
+    @ObservationIgnored private var isFreezing = false
     @ObservationIgnored private var opened = Date()
     @ObservationIgnored private var limit: Int?
     @ObservationIgnored private var speed: Float = 1
@@ -119,7 +121,11 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             .sink { [weak self] message in
                 guard let self else { return }
                 // Also while it is still loading
-                if player.rate > 0 { return staysPaused = false }
+                if player.rate > 0 {
+                    (staysPaused, isFreezing) = (false, false)
+                    return
+                }
+                if isFreezing { return isFreezing = false }
                 guard player.currentItem?.status == .readyToPlay else { return }
                 let reason = message.userInfo?[AVPlayer.rateDidChangeReasonKey] as? AVPlayer.RateDidChangeReason
                 guard reason == .setRateCalled || reason == .appBackgrounded else { return }
@@ -384,13 +390,14 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
                 self?.goOn(after: message.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)
             }
             .store(in: &watchingItem)
-        NotificationCenter.default.publisher(for: AVPlayerItem.newErrorLogEntryNotification, object: new)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
+        for sign in Recovery.signs {
+            NotificationCenter.default.publisher(for: sign, object: new).receive(on: DispatchQueue.main).sink { [weak self] _ in
+                guard let self, player.currentItem === new, !isLive, Recovery.isRefused(new) else { return }
                 // Known long before the loaded part has been played.
-                if self?.isLive == false, new.errorLog()?.events.last?.errorComment?.contains("HTTP 40") == true { self?.renew() }
-            }
-            .store(in: &watchingItem)
+                renew()
+                if wasReady, player.timeControlStatus == .waitingToPlayAtSpecifiedRate || sign == AVPlayerItem.playbackStalledNotification { takeOver(new) }
+            }.store(in: &watchingItem)
+        }
     }
 
     private func head(for place: Double, from old: Double? = nil) {
@@ -405,10 +412,20 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         player.seek(to: CMTime(seconds: place, preferredTimescale: 600), toleranceBefore: slack, toleranceAfter: slack)
     }
 
+    /// Nothing is left to play, and the next part was refused. Before Apple's player goes back.
+    private func takeOver(_ dry: AVPlayerItem) {
+        let now = dry.currentTime().seconds
+        if startAt == nil, aim == nil, now.isFinite { seconds = max(seconds, now) }
+        // That is no person who pauses.
+        isFreezing = player.rate > 0
+        player.pause()
+        goOn(after: nil)
+    }
+
     /// The server refused something. New addresses are asked for at once, while there is still
     /// something to play.
     private func renew() {
-        guard let id = item?.id, problem == nil, renewing.map({ -$0.since.timeIntervalSinceNow > 15 }) ?? true else { return }
+        guard let id = item?.id, problem == nil, renewing.map({ -$0.since.timeIntervalSinceNow > Recovery.patience }) ?? true else { return }
         renewing = (fresh(id, asSomeoneElse: true), Date())
     }
 
@@ -448,7 +465,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         awake.hold()
         let hasNewVisitor = renewing != nil
         // Old ones may be refused by now.
-        let ready = renewing.flatMap { -$0.since.timeIntervalSinceNow < 15 ? $0.task : nil }
+        let ready = renewing.flatMap { -$0.since.timeIntervalSinceNow < Recovery.patience ? $0.task : nil }
         renewing = nil
         let failed = player.currentItem
         repairing?.cancel()
