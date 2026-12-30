@@ -1,5 +1,5 @@
 # Builds the app, walks through it with the remote and packs an IPA. The IPA is not
-# signed: tools like Sideloadly do that. The core has its own tests in RustTube-iOS.
+# signed: tools like Sideloadly do that. The core has its own tests in RustTube-Mobile.
 name: Build
 
 on:
@@ -18,12 +18,10 @@ concurrency:
 jobs:
   tv:
     name: Apple TV app
-    # The newest Macs of GitHub are often all taken. These have the Xcode that is needed, too.
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       TVOS_DEPLOYMENT_TARGET: "18.0"
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
         with:

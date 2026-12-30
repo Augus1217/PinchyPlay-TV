@@ -139,7 +139,9 @@ private struct Main: View {
 
     private func closed() {
         cinema.wasClosed()
-        isCovered = false
+        // The next one can be open already.
+        isCovered = cinema.isOpen || stage.isSigningIn
+        HomePage.refreshIfOverdue()
     }
 }
 

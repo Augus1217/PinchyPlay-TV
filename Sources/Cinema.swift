@@ -67,6 +67,8 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     /// The video goes on in the corner of the television.
     @ObservationIgnored private var isInCorner = false
     @ObservationIgnored private var offersNext = false
+    /// What played since the player was opened, so that two videos don't take turns.
+    @ObservationIgnored private var played: Set<String> = []
     /// The part of SponsorBlock that has a button at the moment.
     @ObservationIgnored private var shownOffer: Sponsor.Offer?
 
@@ -122,7 +124,8 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] message in
                 guard let self, isOpen, let change = message.userInfo?[UIFocusSystem.focusUpdateContextUserInfoKey] as? UIFocusUpdateContext else { return }
-                hasTabs = change.nextFocusedItem.map { $0.frame.width < self.screen.view.bounds.width * 0.9 } ?? false
+                // The buttons for skipping are small, too, but don't cover the captions.
+                hasTabs = screen.contextualActions.isEmpty && (change.nextFocusedItem.map { $0.frame.width < self.screen.view.bounds.width * 0.9 } ?? false)
                 placeCaptions()
             }
             .store(in: &watching)
@@ -149,6 +152,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         leave(keepsPicture: inCorner)
         opened = Date()
         item = new
+        played.insert(new.id)
         queue = rest
         startAt = fromStart ? nil : Places.shared.start(of: new)
         limit = Watching.shared.height > 0 ? Watching.shared.height : nil
@@ -182,9 +186,14 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     func wasClosed() {
         guard !isInCorner, !isOpen else { return }
         leave()
-        (item, queue, suggestions) = (nil, [], [])
+        (item, queue, suggestions, played) = (nil, [], [], [])
         screen.customInfoViewControllers = []
-        Task.detached(priority: .utility) { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        // Another video can be opened at once, and must keep its sound.
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard item == nil else { return }
+            Task.detached(priority: .utility) { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        }
     }
 
     private func leave(keepsPicture: Bool = false) {
@@ -242,7 +251,11 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     private func fail(_ words: String) {
         isWaiting = false
         problem = words
+        closeCorner()
     }
+
+    /// Nobody can see a message there, only a picture that stands still. Without a video it goes away.
+    private func closeCorner() { if isInCorner, !isOpen { player.replaceCurrentItem(with: nil) } }
 
     // MARK: Playing
 
@@ -287,7 +300,11 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     private func start(_ next: AVPlayerItem) {
         next.audioTimePitchAlgorithm = .spectral
         speak(next)
-        if let limit { next.preferredMaximumResolution = CGSize(width: limit * 16 / 9, height: limit) }
+        if let limit {
+            // A square, because a tall video is as high as a wide one is long.
+            let side = loaded?.player.video.filter { $0.size <= limit }.map { max($0.width, $0.height) }.max() ?? limit * 16 / 9
+            next.preferredMaximumResolution = CGSize(width: side, height: side)
+        }
         watch(next)
         try? AVAudioSession.sharedInstance().setActive(true)
         if let startAt, startAt > 0 {
@@ -360,7 +377,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     /// For some videos the addresses only work for a few seconds. New ones are asked for at
     /// once, while there is still something to play.
     private func renew() {
-        guard renewing == nil, let id = item?.id, !isLive, problem == nil else { return }
+        guard renewing == nil, let id = item?.id, problem == nil else { return }
         let voice = loaded?.voice
         renewing = Task {
             await YouTube.shared.forget(id)
@@ -374,19 +391,22 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     private func goOn(after error: Error?) {
         // One failure can be told twice.
         watchingItem = []
-        if startAt == nil, seconds > 0 { startAt = seconds }
-        if error.map({ String(describing: $0).contains("HTTP 40") }) ?? false { renew() }
+        if startAt == nil, seconds > 0, !isLive { startAt = seconds }
+        // Without the internet no other way helps, and the good one must not be used up. Often
+        // it is back a moment later.
+        let isOffline = Problem.isOffline(error)
+        if isOffline || error.map({ String(describing: $0).contains("HTTP 40") }) ?? false { renew() }
         guard let asked = renewing, let id = item?.id else { return tryNextWay() }
         renewing = nil
         renewals = abs(seconds - renewedAt) > 3 ? 1 : renewals + 1
         renewedAt = seconds
-        guard renewals <= 3 else { return tryNextWay() }
+        guard renewals <= 3 else { return isOffline ? fail(Problem.offline.localizedDescription) : tryNextWay() }
         let failed = player.currentItem
         Task {
             let fresh = await asked.value
             // Something else was chosen meanwhile, and that plays already.
             guard item?.id == id, player.currentItem === failed, problem == nil else { return }
-            if let fresh { play(fresh) } else { tryNextWay() }
+            if let fresh { play(fresh) } else if isOffline { fail(Problem.offline.localizedDescription) } else { tryNextWay() }
         }
     }
 
@@ -424,11 +444,11 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
 
     // MARK: What comes next
 
-    private var next: Item? {
-        queue.first ?? page?.next.blocks.flatMap(\.items).first { $0.kind == .video }
+    var next: Item? {
+        queue.first ?? page?.next.blocks.flatMap(\.items).first { $0.kind == .video && !played.contains($0.id) }
     }
 
-    private func playNext() {
+    func playNext() {
         guard let next else { return }
         open(next, then: Array(queue.dropFirst()), fromStart: false, inCorner: isInCorner && !isOpen)
     }
@@ -451,7 +471,12 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
 
     private func finish() {
         hasEnded = true
-        if next != nil, !queue.isEmpty || Watching.shared.autoplays { playNext() } else { isOpen = false }
+        if next != nil, !queue.isEmpty || Watching.shared.autoplays {
+            playNext()
+        } else {
+            closeCorner()
+            isOpen = false
+        }
     }
 
     // MARK: What the player shows
@@ -526,7 +551,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
                 UIAction(title: voice.name, state: voice == loaded?.player.voice ? .on : .off) { [weak self] _ in self?.choose(voice) }
             }))
         }
-        if let heights = loaded?.player.video.map(\.height), !isLive, heights.count > 1 {
+        if let heights = loaded?.player.video.map(\.size).reduce(into: [Int](), { if !$0.contains($1) { $0.append($1) } }), !isLive, heights.count > 1 {
             let own = UIAction(title: said("Automatic"), state: limit == nil ? .on : .off) { [weak self] _ in self?.choose(height: nil) }
             menus.append(menu("Quality", "sparkles.tv", [own] + heights.map { height in
                 UIAction(title: "\(height)p", state: limit == height ? .on : .off) { [weak self] _ in self?.choose(height: height) }
@@ -884,6 +909,7 @@ struct CinemaPage: View {
                     Text(said(problem)).font(.google(34, .medium)).foregroundStyle(.white).multilineTextAlignment(.center).frame(maxWidth: 1000)
                     HStack(spacing: 30) {
                         Button("Try again") { cinema.retry() }
+                        if cinema.next != nil { Button("Play the next video") { cinema.playNext() } }
                         Button("Close") { cinema.isOpen = false }
                     }
                     .buttonStyle(Pill())

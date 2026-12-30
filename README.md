@@ -2,7 +2,7 @@
 
 # RustTube TV
 
-A YouTube app for Apple TV, made for the remote. No ads, your normal YouTube account, and the same quick Rust core as [RustTube for iPhone](https://github.com/TrapNewz/RustTube-iOS).
+A YouTube app for Apple TV, made for the remote. No ads, your normal YouTube account, and the same quick Rust core as [RustTube for iPhone](https://github.com/TrapNewz/RustTube-Mobile).
 
 Unofficial. Not connected to YouTube or Google.
 
@@ -38,7 +38,7 @@ The app tells you when there is a new version. It only looks here, and the iPhon
 
 ## Build it yourself
 
-Needs a Mac with Xcode 26, [Rust](https://rustup.rs) and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The core and everything without a screen come from RustTube-iOS, in the folder `shared`.
+Needs a Mac with Xcode 26, [Rust](https://rustup.rs) and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The core and everything without a screen come from RustTube-Mobile, in the folder `shared`.
 
 ```bash
 git clone --recurse-submodules https://github.com/TrapNewz/RustTube-TV
