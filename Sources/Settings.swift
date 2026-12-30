@@ -10,6 +10,7 @@ struct SettingsPage: View {
     @State private var updates = Updates.shared
     @State private var sponsor = Sponsor.shared
     @State private var keepsWatched = Watched.isKept
+    @AppStorage("crabDances") private var crabDances = true
     @Environment(\.palette) private var palette
 
     private static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
@@ -62,6 +63,7 @@ struct SettingsPage: View {
                     }
                     if theme.mode != .light { switcher("Black", "Real black instead of dark grey.", $theme.isBlack) }
                     choice("Movement", "How lively things move.", $theme.movement, ThemeStore.Movement.allCases) { $0.rawValue.capitalized }
+                    if theme.movement != .off { switcher("Dancing crab", "Next to the name on Home.", $crabDances) }
                 }
                 group("Updates") {
                     Button { Task { await updates.check() } } label: { Row(name: "Look for a new version", words: "Only of this app, at github.com/TrapNewz/RustTube-TV.", value: updates.words) }

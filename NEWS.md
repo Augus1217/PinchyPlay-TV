@@ -2,6 +2,16 @@
 
 The Publish button copies the part of the newest version into the release.
 
+## 0.3.7
+
+The same number as the iPhone app from now on.
+
+- When YouTube cuts a video off, it no longer jumps back a few seconds or repeats them. Apple's player did that by itself, and now the app is faster
+- New addresses are asked for at the first sign of trouble, so the pause is shorter
+- If YouTube refuses the quick way to say hello, the app takes the old one by itself
+- Videos start a bit faster: YouTube is only asked for what the app needs
+- The crab on Home dances. If you want it calm: Settings, Look, Dancing crab
+
 ## 0.1.3
 
 - Videos no longer play the same part again and again: YouTube sometimes cut a video off after a moment, and the app came back too early and with the same visitor code

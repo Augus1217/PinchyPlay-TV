@@ -149,6 +149,26 @@ struct Trouble: View {
 
 // MARK: Home
 
+/// Next to the name. It rests while a video or another page lies over it.
+private struct DancingCrab: View {
+    @State private var stage = Stage.shared
+    @State private var cinema = Cinema.shared
+    @AppStorage("crabDances") private var dances = true
+    @Environment(\.scenePhase) private var phase
+
+    private var isPaused: Bool {
+        phase != .active || stage.tab != .home || !(stage.paths[.home] ?? []).isEmpty || cinema.isOpen || stage.isSigningIn
+    }
+
+    var body: some View {
+        if dances, !Motion.isOff {
+            CrabDance(size: 96, isPaused: isPaused).frame(width: 96, height: 96).accessibilityHidden(true)
+        } else {
+            Image("Crab").resizable().scaledToFit().frame(width: 96, height: 96).accessibilityHidden(true)
+        }
+    }
+}
+
 struct HomePage: View {
     @State private var store = HomeStore.shared
     @State private var account = Account.shared
@@ -181,7 +201,7 @@ struct HomePage: View {
     var body: some View {
         FeedPage(list: store.list, retry: { store.load(keeps: !store.list.feed.isEmpty) }, more: { store.more() }) {
             HStack(spacing: 24) {
-                Image("Crab").resizable().scaledToFit().frame(height: 72).accessibilityHidden(true)
+                DancingCrab()
                 Text("RustTube").font(.google(46, .bold)).foregroundStyle(palette[.onSurface])
                 Spacer()
                 if !account.isSignedIn { Button("Sign in") { Stage.shared.isSigningIn = true }.buttonStyle(Pill(isOn: true)) }
