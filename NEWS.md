@@ -2,6 +2,10 @@
 
 The Publish button copies the part of the newest version into the release.
 
+## 0.3.8
+
+- Subscriptions show the newest videos first. YouTube mixes in what it finds "most relevant", so the app sorts them by itself, in every language. If you like YouTube's order more: Settings, Newest subscriptions first
+
 ## 0.3.7
 
 The same number as the iPhone app from now on.

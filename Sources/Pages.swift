@@ -328,7 +328,9 @@ struct MinePage: View {
 
     @Environment(\.scenePhase) private var phase
 
-    private var wish: String { "\(account.round) \(page)" }
+    @AppStorage("newestFirst") private var newestFirst = true
+
+    private var wish: String { "\(account.round) \(page) \(page == "subscriptions" && newestFirst)" }
 
     var body: some View {
         FeedPage(

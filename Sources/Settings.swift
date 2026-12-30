@@ -11,6 +11,7 @@ struct SettingsPage: View {
     @State private var sponsor = Sponsor.shared
     @State private var keepsWatched = Watched.isKept
     @AppStorage("crabDances") private var crabDances = true
+    @AppStorage("newestFirst") private var newestFirst = true
     @Environment(\.palette) private var palette
 
     private static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
@@ -41,6 +42,7 @@ struct SettingsPage: View {
                         $0 == "original" ? "Original" : $0 == "phone" ? "Like this Apple TV" : Watching.name(ofLanguage: $0)
                     }
                     switcher("Hide Shorts", "Leaves them out of every list.", $watching.hidesShorts)
+                    switcher("Newest subscriptions first", "Turned off, YouTube decides the order.", $newestFirst)
                 }
                 group("SponsorBlock") {
                     switcher("SponsorBlock", "Jumps over parts that other viewers have marked.", $sponsor.isOn)
