@@ -47,10 +47,13 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     @ObservationIgnored private var loaded: Loaded?
     @ObservationIgnored private var playlists: Playlists?
     @ObservationIgnored private var ways: [Way] = []
-    /// Fresh addresses, asked for because the server refused the old ones.
-    @ObservationIgnored private var renewing: Task<Loaded?, Never>?
-    @ObservationIgnored private var renewals = 0
-    @ObservationIgnored private var renewedAt = -100.0
+    /// Fresh addresses, asked for because the server refused the old ones, and when that was.
+    @ObservationIgnored private var renewing: (task: Task<Loaded, Error>, since: Date)?
+    /// Brings a video back that broke off.
+    @ObservationIgnored private var repairing: Task<Void, Never>?
+    @ObservationIgnored private var recovery = Recovery()
+    /// The item in the player got as far as playing.
+    @ObservationIgnored private var wasReady = false
     @ObservationIgnored private var opening: Task<Void, Never>?
     @ObservationIgnored private var watching: Set<AnyCancellable> = []
     @ObservationIgnored private var watchingItem: Set<AnyCancellable> = []
@@ -173,11 +176,13 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
 
     func retry() {
         guard let item else { return }
-        if seconds > 0 { startAt = seconds }
+        if startAt == nil, seconds > 0, !isLive { (startAt, isExact) = (seconds, true) }
         staysPaused = false
-        renewing = nil
+        stopRepairing()
+        recovery = Recovery()
         Task {
-            await YouTube.shared.forget(item.id)
+            // As someone else, because the same visitor would only hear the same again.
+            await YouTube.shared.changeVisitor()
             if self.item?.id == item.id { load(item) }
         }
     }
@@ -199,15 +204,15 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     private func leave(keepsPicture: Bool = false) {
         rest()
         opening?.cancel()
-        renewing?.cancel()
+        stopRepairing()
         watchingItem = []
         if !keepsPicture { player.replaceCurrentItem(with: nil) }
         (page, problem, isWaiting) = (nil, nil, false)
         (seconds, length, startAt, isLive, hasEnded, savedAt) = (0, 0, nil, false, false, 0)
-        (loaded, playlists, ways, renewals, renewedAt) = (nil, nil, [], 0, -100)
+        (loaded, playlists, ways, recovery) = (nil, nil, [], Recovery())
         (captions, caption, lines, standing) = ([], nil, [], nil)
         (asking, history, offersNext, speed) = (nil, nil, false, 1)
-        (renewing, isExact, staysPaused, hasChosenCaption) = (nil, false, false, false)
+        (isExact, staysPaused, hasChosenCaption) = (false, false, false)
         player.defaultRate = 1
         words.say(nil)
         Sponsor.shared.open(nil)
@@ -276,7 +281,14 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         let others = [video.hls, video.simple].compactMap { $0.flatMap { URL(string: $0) } }.map(Way.address)
         let isOurs = !video.live && !video.video.isEmpty && video.audio != nil
         ways = (isOurs ? [.streams] : []) + others
-        playlists = Playlists(loaded)
+        if recovery.avoidsStreams, isOurs, ways.count > 1 { ways.append(ways.removeFirst()) }
+        let new = Playlists(loaded)
+        playlists = new
+        let mark = ObjectIdentifier(new)
+        new.refused = { Task { @MainActor in
+            // An old one doesn't matter anymore.
+            if Cinema.shared.playlists.map(ObjectIdentifier.init) == mark { Cinema.shared.renew() }
+        } }
         makeMenus()
         tryNextWay()
     }
@@ -305,12 +317,13 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             let side = loaded?.player.video.filter { $0.size <= limit }.map { max($0.width, $0.height) }.max() ?? limit * 16 / 9
             next.preferredMaximumResolution = CGSize(width: side, height: side)
         }
+        wasReady = false
         watch(next)
         try? AVAudioSession.sharedInstance().setActive(true)
         if let startAt, startAt > 0 {
             next.seek(
                 to: CMTime(seconds: startAt, preferredTimescale: 600),
-                toleranceBefore: CMTime(seconds: 8, preferredTimescale: 600), toleranceAfter: .zero, completionHandler: nil
+                toleranceBefore: CMTime(seconds: isExact ? 0 : 8, preferredTimescale: 600), toleranceAfter: .zero, completionHandler: nil
             )
         }
         player.replaceCurrentItem(with: next)
@@ -337,6 +350,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             switch status {
             case .failed: goOn(after: new.error)
             case .readyToPlay:
+                wasReady = true
                 let duration = new.duration.seconds
                 if duration.isFinite, duration > 0 { length = duration }
                 if let place = startAt {
@@ -374,39 +388,66 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         player.seek(to: CMTime(seconds: place, preferredTimescale: 600), toleranceBefore: slack, toleranceAfter: slack)
     }
 
-    /// For some videos the addresses only work for a few seconds. New ones are asked for at
-    /// once, while there is still something to play.
+    /// The server refused something. New addresses are asked for at once, while there is still
+    /// something to play.
     private func renew() {
-        guard renewing == nil, let id = item?.id, problem == nil else { return }
+        guard let id = item?.id, problem == nil, renewing.map({ -$0.since.timeIntervalSinceNow > 15 }) ?? true else { return }
+        renewing = (fresh(id, asSomeoneElse: true), Date())
+    }
+
+    private func fresh(_ id: String, asSomeoneElse: Bool) -> Task<Loaded, Error> {
         let voice = loaded?.voice
-        renewing = Task {
-            await YouTube.shared.forget(id)
-            guard let fresh = try? await YouTube.shared.player(id) else { return nil }
+        return Task {
+            if asSomeoneElse { await YouTube.shared.changeVisitor() } else { await YouTube.shared.forget(id) }
+            let fresh = try await YouTube.shared.player(id)
             // Stays in the language that was chosen for this video.
             return voice.flatMap { Loaded(fresh.reply, voice: $0) } ?? fresh
         }
+    }
+
+    private func stopRepairing() {
+        repairing?.cancel()
+        (repairing, renewing) = (nil, nil)
     }
 
     /// Plays on from the same second, with new addresses or in another way.
     private func goOn(after error: Error?) {
         // One failure can be told twice.
         watchingItem = []
-        if startAt == nil, seconds > 0, !isLive { startAt = seconds }
+        // To the second: someone was watching right there.
+        if startAt == nil, seconds > 0, !isLive { (startAt, isExact) = (seconds, true) }
         // Without the internet no other way helps, and the good one must not be used up. Often
         // it is back a moment later.
         let isOffline = Problem.isOffline(error)
-        if isOffline || error.map({ String(describing: $0).contains("HTTP 40") }) ?? false { renew() }
-        guard let asked = renewing, let id = item?.id else { return tryNextWay() }
+        let isRefusal = Recovery.isRefusal(error) || renewing != nil
+        // It never played, and new addresses would be just as bad.
+        guard isOffline || isRefusal || wasReady, let id = item?.id else { return tryNextWay() }
+        guard recovery.next(isOffline: isOffline) == .again else {
+            stopRepairing()
+            return fail(isOffline ? Problem.offline.localizedDescription : "This video can't be played right now.")
+        }
+        // Old ones may be refused by now.
+        let ready = renewing.flatMap { -$0.since.timeIntervalSinceNow < 15 ? $0.task : nil }
         renewing = nil
-        renewals = abs(seconds - renewedAt) > 3 ? 1 : renewals + 1
-        renewedAt = seconds
-        guard renewals <= 3 else { return isOffline ? fail(Problem.offline.localizedDescription) : tryNextWay() }
         let failed = player.currentItem
-        Task {
-            let fresh = await asked.value
-            // Something else was chosen meanwhile, and that plays already.
-            guard item?.id == id, player.currentItem === failed, problem == nil else { return }
-            if let fresh { play(fresh) } else if isOffline { fail(Problem.offline.localizedDescription) } else { tryNextWay() }
+        repairing?.cancel()
+        repairing = Task {
+            for turn in 0..<6 {
+                if isOffline || turn > 0 { try? await Task.sleep(for: .seconds(turn == 0 ? 1 : 2.5)) }
+                guard !Task.isCancelled else { return }
+                let task = (turn == 0 ? ready : nil) ?? fresh(id, asSomeoneElse: isRefusal)
+                let answer = await task.result
+                // Something else was chosen meanwhile, and that plays already.
+                guard !Task.isCancelled, item?.id == id, player.currentItem === failed, problem == nil else { return }
+                // Someone jumped in the video that broke off.
+                if startAt == nil, seconds > 0, !isLive { (startAt, isExact) = (seconds, true) }
+                switch answer {
+                case .success(let loaded): return play(loaded)
+                case .failure(let error) where Problem.isGone(error): continue
+                case .failure: return tryNextWay()
+                }
+            }
+            fail(Problem.offline.localizedDescription)
         }
     }
 
@@ -616,7 +657,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         guard let loaded else { return }
         if startAt == nil, seconds > 0 { startAt = seconds }
         isExact = true
-        renewing = nil
+        stopRepairing()
         play(loaded)
     }
 

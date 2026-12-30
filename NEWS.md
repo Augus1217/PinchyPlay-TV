@@ -2,6 +2,13 @@
 
 The Publish button copies the part of the newest version into the release.
 
+## 0.1.3
+
+- Videos no longer play the same part again and again: YouTube sometimes cut a video off after a moment, and the app came back too early and with the same visitor code
+- A bad visitor code is noticed before the video starts
+- When the internet is gone for a moment, the video waits and goes on
+- "Try again" really tries something new
+
 ## 0.1.2
 
 - SponsorBlock is built in: turn it on in the settings
