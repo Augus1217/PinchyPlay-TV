@@ -29,8 +29,10 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
 
     /// What YouTube suggests after this one. The old list stays until the new one is there.
     private(set) var suggestions: [Item] = []
-    @ObservationIgnored private(set) var queue: [Item] = []
+    private(set) var queue: [Item] = []
     @ObservationIgnored private var seconds = 0.0
+    /// Where it is jumping to. Until it is there the player still tells the old time.
+    @ObservationIgnored private var aim: (from: Double, to: Double)?
     @ObservationIgnored private var length = 0.0
     @ObservationIgnored private var isLive = false
     @ObservationIgnored private var hasEnded = false
@@ -52,6 +54,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     /// Brings a video back that broke off.
     @ObservationIgnored private var repairing: Task<Void, Never>?
     @ObservationIgnored private var recovery = Recovery()
+    @ObservationIgnored private let awake = Awake()
     /// The item in the player got as far as playing.
     @ObservationIgnored private var wasReady = false
     @ObservationIgnored private var opening: Task<Void, Never>?
@@ -114,8 +117,10 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         NotificationCenter.default.publisher(for: AVPlayer.rateDidChangeNotification, object: player)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] message in
-                guard let self, player.currentItem?.status == .readyToPlay else { return }
+                guard let self else { return }
+                // Also while it is still loading
                 if player.rate > 0 { return staysPaused = false }
+                guard player.currentItem?.status == .readyToPlay else { return }
                 let reason = message.userInfo?[AVPlayer.rateDidChangeReasonKey] as? AVPlayer.RateDidChangeReason
                 guard reason == .setRateCalled || reason == .appBackgrounded else { return }
                 staysPaused = true
@@ -139,6 +144,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         Sponsor.shared.seek = { [weak self] time in
             guard let self, !isLive else { return }
             let end = length > 1 ? min(time, length - 0.5) : time
+            head(for: end)
             player.seek(to: CMTime(seconds: end, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         }
         player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 5), queue: .main) { [weak self] time in
@@ -203,13 +209,14 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
 
     private func leave(keepsPicture: Bool = false) {
         rest()
+        awake.letGo()
         opening?.cancel()
         stopRepairing()
         watchingItem = []
         if !keepsPicture { player.replaceCurrentItem(with: nil) }
         (page, problem, isWaiting) = (nil, nil, false)
         (seconds, length, startAt, isLive, hasEnded, savedAt) = (0, 0, nil, false, false, 0)
-        (loaded, playlists, ways, recovery) = (nil, nil, [], Recovery())
+        (loaded, playlists, ways, recovery, aim) = (nil, nil, [], Recovery(), nil)
         (captions, caption, lines, standing) = ([], nil, [], nil)
         (asking, history, offersNext, speed) = (nil, nil, false, 1)
         (isExact, staysPaused, hasChosenCaption) = (false, false, false)
@@ -234,8 +241,10 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
 
     private func loadVideo(_ id: String) async {
         do {
-            let loaded = try await YouTube.shared.player(id)
-            if !Task.isCancelled, item?.id == id { play(loaded) }
+            let new = try await YouTube.shared.player(id)
+            guard !Task.isCancelled, item?.id == id else { return }
+            // "Try again" stays in the language that was chosen for this video.
+            play(loaded?.voice.flatMap { Loaded(new.reply, voice: $0) } ?? new)
         } catch {
             guard !Task.isCancelled, item?.id == id else { return }
             fail(error.localizedDescription)
@@ -254,6 +263,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     }
 
     private func fail(_ words: String) {
+        awake.letGo()
         isWaiting = false
         problem = words
         closeCorner()
@@ -317,7 +327,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             let side = loaded?.player.video.filter { $0.size <= limit }.map { max($0.width, $0.height) }.max() ?? limit * 16 / 9
             next.preferredMaximumResolution = CGSize(width: side, height: side)
         }
-        wasReady = false
+        (wasReady, aim) = (false, nil)
         watch(next)
         try? AVAudioSession.sharedInstance().setActive(true)
         if let startAt, startAt > 0 {
@@ -378,12 +388,19 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 // Known long before the loaded part has been played.
-                if new.errorLog()?.events.last?.errorComment?.contains("HTTP 40") == true { self?.renew() }
+                if self?.isLive == false, new.errorLog()?.events.last?.errorComment?.contains("HTTP 40") == true { self?.renew() }
             }
             .store(in: &watchingItem)
     }
 
+    private func head(for place: Double, from old: Double? = nil) {
+        let from = old ?? player.currentTime().seconds
+        guard from.isFinite, place.isFinite else { return }
+        (aim, seconds) = ((from, place), place)
+    }
+
     private func jump(to place: Double) {
+        head(for: place)
         let slack = CMTime(seconds: 0.5, preferredTimescale: 600)
         player.seek(to: CMTime(seconds: place, preferredTimescale: 600), toleranceBefore: slack, toleranceAfter: slack)
     }
@@ -426,6 +443,10 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             stopRepairing()
             return fail(isOffline ? Problem.offline.localizedDescription : "This video can't be played right now.")
         }
+        isWaiting = true
+        // The corner can be above another app.
+        awake.hold()
+        let hasNewVisitor = renewing != nil
         // Old ones may be refused by now.
         let ready = renewing.flatMap { -$0.since.timeIntervalSinceNow < 15 ? $0.task : nil }
         renewing = nil
@@ -435,7 +456,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             for turn in 0..<6 {
                 if isOffline || turn > 0 { try? await Task.sleep(for: .seconds(turn == 0 ? 1 : 2.5)) }
                 guard !Task.isCancelled else { return }
-                let task = (turn == 0 ? ready : nil) ?? fresh(id, asSomeoneElse: isRefusal)
+                let task = (turn == 0 ? ready : nil) ?? fresh(id, asSomeoneElse: isRefusal && !(turn == 0 && hasNewVisitor))
                 let answer = await task.result
                 // Something else was chosen meanwhile, and that plays already.
                 guard !Task.isCancelled, item?.id == id, player.currentItem === failed, problem == nil else { return }
@@ -444,7 +465,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
                 switch answer {
                 case .success(let loaded): return play(loaded)
                 case .failure(let error) where Problem.isGone(error): continue
-                case .failure: return tryNextWay()
+                case .failure(let error): return ways.isEmpty ? fail(error.localizedDescription) : tryNextWay()
                 }
             }
             fail(Problem.offline.localizedDescription)
@@ -453,8 +474,14 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
 
     /// Five times a second while it plays.
     private func passed(_ now: Double) {
-        guard now.isFinite, startAt == nil, item != nil, player.currentItem != nil else { return }
+        // Without `loaded` it is still the video before this one, in the corner.
+        guard now.isFinite, startAt == nil, item != nil, loaded != nil, player.currentItem != nil else { return }
+        if let aim {
+            guard abs(now - aim.from) > 1 || abs(now - aim.to) < 1 else { return }
+            self.aim = nil
+        }
         seconds = now
+        awake.letGo()
         // Someone went back after the end.
         if hasEnded, now < length - 1 { hasEnded = false }
         if isWaiting, screen.isReadyForDisplay { isWaiting = false }
@@ -618,7 +645,13 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             }
         }
         screen.transportBarCustomMenuItems = menus
-        var actions = [UIAction(title: said("From the start"), image: UIImage(systemName: "gobackward")) { [weak self] _ in self?.player.seek(to: .zero) }]
+        var actions = [UIAction(title: said("From the start"), image: UIImage(systemName: "gobackward")) { [weak self] _ in
+            guard let self else { return }
+            // The account's place must not pull it back, see `follow`.
+            opened = .distantPast
+            if startAt != nil { (startAt, isExact) = (0, true) } else if !isLive { head(for: 0) }
+            player.seek(to: .zero)
+        }]
         if let channel = item.channel, channel.id != nil {
             actions.append(UIAction(title: said("Go to channel"), image: UIImage(systemName: "person.crop.circle")) { [weak self] _ in
                 self?.isOpen = false
@@ -642,6 +675,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     }
 
     private func choose(height: Int?) {
+        guard height != limit else { return }
         limit = height
         again(loaded)
     }
@@ -743,6 +777,17 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     }
 
     /// Only with a history: without one YouTube doesn't get to know what is open.
+    /// Someone signed in or out while a video is in the corner.
+    func accountChanged() {
+        (standing, history, asking) = (nil, nil, nil)
+        guard let item else { return }
+        makeMenus()
+        guard Account.shared.isSignedIn else { return }
+        askAccount(item.id, follows: false)
+        if page != nil { learnStanding(item.id) }
+        if wasReady { startHistory() }
+    }
+
     private func askAccount(_ id: String, follows: Bool) {
         guard Account.shared.isSignedIn, Account.shared.keepsHistory else { return }
         let asking = Task { () -> HistoryAddresses? in
@@ -825,6 +870,19 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     }
 
     // MARK: In the corner
+
+    /// The time line, a chapter or a press on the side of the remote.
+    nonisolated func playerViewController(
+        _ controller: AVPlayerViewController, willResumePlaybackAfterUserNavigatedFrom oldTime: CMTime, to targetTime: CMTime
+    ) {
+        MainActor.assumeIsolated {
+            guard !isLive, targetTime.seconds.isFinite else { return }
+            // Someone chose the place: the account's one would only be a surprise now.
+            opened = .distantPast
+            // It broke off already and is being brought back.
+            if startAt != nil { (startAt, isExact) = (targetTime.seconds, true) } else { head(for: targetTime.seconds, from: oldTime.seconds) }
+        }
+    }
 
     nonisolated func playerViewControllerShouldAutomaticallyDismissAtPictureInPictureStart(_ controller: AVPlayerViewController) -> Bool { false }
 
