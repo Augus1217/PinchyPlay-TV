@@ -1,0 +1,36 @@
+{
+  "name": "PinchyPlay TV",
+  "identifier": "com.trapnewz.rusttube.tv.source",
+  "subtitle": "Test versions of PinchyPlay for Apple TV",
+  "iconURL": "https://raw.githubusercontent.com/TrapNewz/PinchyPlay-TV/main/docs/crab.png",
+  "website": "https://github.com/TrapNewz/PinchyPlay-TV",
+  "tintColor": "#e5482d",
+  "apps": [
+    {
+      "name": "PinchyPlay TV",
+      "bundleIdentifier": "com.trapnewz.rusttube.tv",
+      "developerName": "TrapNewz",
+      "subtitle": "A fast video app for Apple TV (tvOS), open source",
+      "localizedDescription": "Watches YouTube videos without ads, made for the remote. Free and open source. A test version, not connected to YouTube or Google.",
+      "iconURL": "https://raw.githubusercontent.com/TrapNewz/PinchyPlay-TV/main/docs/crab.png",
+      "tintColor": "#e5482d",
+      "category": "entertainment",
+      "versions": [
+        {
+          "version": "0.4.0",
+          "buildVersion": "8",
+          "date": "2026-12-31T14:49:19Z",
+          "localizedDescription": "- Thumbnails are sharp again. For some lists YouTube only names small pictures, so the app now asks for the big one\n- \"For you\" brings new videos every time you reload, and you are told when that didn't work\n- Shorts have their own quality, in the player and in the settings\n- Changing the quality no longer starts the video anew\n- Quick quality, to try out: the app chooses the automatic quality itself and gets sharp faster when your internet does. Off at first, under Settings, Watching\n- New color: Black and white. A real black background, white buttons, no color at all. Settings, Look\n- A source for Atvloadly: add it once, and new versions show up there. The address is in the README\n- Report a bug or request a feature: Settings, Help. Scan the picture, and write on your phone",
+          "downloadURL": "https://github.com/TrapNewz/PinchyPlay-TV/releases/download/v0.4.0/PinchyPlayTV.ipa",
+          "size": 1934813,
+          "minOSVersion": "18.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
