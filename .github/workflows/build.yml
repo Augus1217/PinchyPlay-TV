@@ -46,7 +46,7 @@ jobs:
             -derivedDataPath build/tv CODE_SIGNING_ALLOWED=NO build | tee build/tv.log | grep -E 'error:|warning: .*Sources/|BUILD' || (tail -60 build/tv.log; exit 1)
           mkdir -p build/tv-ipa/Payload
           cp -R build/tv/Build/Products/Release-appletvos/RustTubeTV.app build/tv-ipa/Payload/
-          plutil -replace RustTubeSource -string "$(git rev-parse 'HEAD^{tree}')" build/tv-ipa/Payload/RustTubeTV.app/Info.plist
+          plutil -replace RustTubeSource -string "$(./tools/source.sh)" build/tv-ipa/Payload/RustTubeTV.app/Info.plist
           plutil -p build/tv-ipa/Payload/RustTubeTV.app/Info.plist
           (cd build/tv-ipa && zip -qry ../RustTubeTV.ipa Payload)
           ls -lh build/RustTubeTV.ipa
@@ -112,7 +112,7 @@ jobs:
           path: files
       # Publish only takes files that every walk was fine with.
       - if: needs.tv.result == 'success'
-        run: git rev-parse 'HEAD^{tree}' > files/checked.txt
+        run: ./tools/source.sh > files/checked.txt
       # Without a free Mac nothing was built. That is no mistake of this step.
       - if: hashFiles('files/**') != ''
         run: ./tools/handout.sh files RustTubeTV.ipa tv-pictures checked.txt

@@ -63,12 +63,11 @@ private struct Themed: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let isDark = theme.mode == .system ? scheme == .dark : theme.mode == .dark
-        let palette = isDark ? theme.dark : theme.light
+        let palette = theme.isDark(on: scheme) ? theme.dark : theme.light
         content
             .environment(\.palette, palette)
             .tint(palette[.primary])
-            .preferredColorScheme(theme.mode == .system ? nil : isDark ? .dark : .light)
+            .preferredColorScheme(theme.wished)
     }
 }
 

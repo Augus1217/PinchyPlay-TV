@@ -53,17 +53,19 @@ struct SettingsPage: View {
                     }
                 }
                 group("Look") {
-                    choice("Color", "Or the color of the video you watch.", $theme.color, theme.choices.map(\.id).filter { $0 != "custom" }) { id in
+                    choice("Color", theme.isAlwaysBlack ? "Always black, day and night. The other colors can be light, too." : "Or the color of the video you watch.", $theme.color, theme.choices.map(\.id).filter { $0 != "custom" }) { id in
                         theme.choices.first { $0.id == id }?.name ?? id
                     }
-                    choice("Light or dark", "", $theme.mode, ThemeStore.Mode.allCases) {
-                        switch $0 {
-                        case .system: "Like this Apple TV"
-                        case .light: "Light"
-                        case .dark: "Dark"
+                    if !theme.isAlwaysBlack {
+                        choice("Light or dark", "", $theme.mode, ThemeStore.Mode.allCases) {
+                            switch $0 {
+                            case .system: "Like this Apple TV"
+                            case .light: "Light"
+                            case .dark: "Dark"
+                            }
                         }
+                        if theme.mode != .light { switcher("Black", "Real black instead of dark grey.", $theme.isBlack) }
                     }
-                    if theme.mode != .light { switcher("Black", "Real black instead of dark grey.", $theme.isBlack) }
                     choice("Movement", "How lively things move.", $theme.movement, ThemeStore.Movement.allCases) { $0.rawValue.capitalized }
                     if theme.movement != .off { switcher("Dancing crab", "Next to the name on Home.", $crabDances) }
                 }
@@ -168,20 +170,24 @@ private struct RowStyle: ButtonStyle {
 
 struct SignInCard: View {
     @Environment(\.palette) private var palette
+    /// The button on it is white in black and white, so the card can't be.
+    private var tones: (words: Tone, ground: Tone) {
+        ThemeStore.shared.isAlwaysBlack ? (.onSecondaryContainer, .secondaryContainer) : (.onPrimaryContainer, .primaryContainer)
+    }
 
     var body: some View {
         HStack(spacing: 40) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Your own YouTube").font(.google(36, .bold)).foregroundStyle(palette[.onPrimaryContainer])
+                Text("Your own YouTube").font(.google(36, .bold)).foregroundStyle(palette[tones.words])
                 Text("Sign in for your recommendations, subscriptions, likes and history.")
                     .font(.google(26))
-                    .foregroundStyle(palette[.onPrimaryContainer].opacity(0.85))
+                    .foregroundStyle(palette[tones.words].opacity(0.85))
             }
             Spacer()
             Button("Sign in") { Stage.shared.isSigningIn = true }.buttonStyle(Pill(isStrong: true))
         }
         .padding(44)
-        .background(palette[.primaryContainer], in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .background(palette[tones.ground], in: RoundedRectangle(cornerRadius: 36, style: .continuous))
         .focusSection()
     }
 }

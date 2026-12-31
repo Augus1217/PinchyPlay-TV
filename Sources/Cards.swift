@@ -225,6 +225,8 @@ struct Pill: ButtonStyle {
                 .padding(.horizontal, 34)
                 .frame(minHeight: 66)
                 .background(palette[tones.ground], in: Capsule())
+                // In black and white a strong one is white already, so the color alone doesn't say it.
+                .overlay { Capsule().inset(by: -8).stroke(palette[.primary], lineWidth: 5).opacity(isStrong && isFocused ? 1 : 0) }
                 .scaleEffect(Motion.isOff ? 1 : configuration.isPressed ? 0.96 : isFocused ? 1.08 : 1)
                 .animation(Motion.spatialFast, value: isFocused)
                 .animation(Motion.spatialFast, value: configuration.isPressed)
