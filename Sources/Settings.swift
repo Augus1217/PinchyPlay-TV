@@ -81,6 +81,10 @@ struct SettingsPage: View {
                     Button { Task { await updates.check() } } label: { Row(name: "Look for a new version", words: "Only of this app, at github.com/TrapNewz/PinchyPlay-TV.", value: updates.words) }
                     switcher("Tell me about new versions", "Looks once a day and says so once.", $updates.tells)
                 }
+                group("Help") {
+                    Button { Stage.shared.report = .bug } label: { Row(name: "Report a bug", words: "Something doesn't work") }
+                    Button { Stage.shared.report = .idea } label: { Row(name: "Request a feature", words: "Something you wish for") }
+                }
                 VStack(alignment: .leading, spacing: 10) {
                     Text("PinchyPlay TV \(Self.version)").font(.google(27, .semibold)).foregroundStyle(palette[.onSurface])
                     Text("Free and open source: github.com/TrapNewz/PinchyPlay-TV\nUnofficial, not connected to YouTube or Google.\nSponsorBlock: sponsor.ajay.app, CC BY-NC-SA 4.0")
@@ -249,7 +253,7 @@ struct SignInPage: View {
         address.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "www.", with: "")
     }
 
-    private static func picture(of address: String) -> UIImage? {
+    static func picture(of address: String) -> UIImage? {
         let maker = CIFilter.qrCodeGenerator()
         maker.message = Data((address.contains("://") ? address : "https://\(address)").utf8)
         guard let image = maker.outputImage, let drawn = CIContext().createCGImage(image, from: image.extent) else { return nil }

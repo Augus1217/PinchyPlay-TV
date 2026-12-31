@@ -167,7 +167,7 @@ private struct DancingCrab: View {
     @Environment(\.scenePhase) private var phase
 
     private var isPaused: Bool {
-        phase != .active || stage.tab != .home || !(stage.paths[.home] ?? []).isEmpty || cinema.isOpen || stage.isSigningIn
+        phase != .active || stage.tab != .home || !(stage.paths[.home] ?? []).isEmpty || cinema.isOpen || stage.isSigningIn || stage.report != nil
     }
 
     var body: some View {

@@ -149,6 +149,19 @@ final class RemoteTests: XCTestCase {
         picture("mono-library-chosen")
     }
 
+    func testReport() {
+        start("-mode", "dark", "-tab", "settings")
+        let bug = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Report a bug'")).firstMatch
+        XCTAssertTrue(bug.waitForExistence(timeout: 20))
+        for _ in 0..<40 where !bug.hasFocus { press(.down) }
+        XCTAssertTrue(bug.hasFocus, "The remote doesn't get to Report a bug")
+        press(.select)
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "The page to report a bug doesn't open")
+        picture("report")
+        press(.menu)
+        XCTAssertTrue(bug.waitForExistence(timeout: 10), "The page to report a bug doesn't close")
+    }
+
     func testSignIn() {
         start("-mode", "dark", "-tab", "library")
         XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 20))

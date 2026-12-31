@@ -28,6 +28,8 @@ final class Stage {
     var tab = Tab.home
     var paths: [Tab: [Page]] = [:]
     var isSigningIn = false
+    /// The page that leads to GitHub on a phone.
+    var report: ReportPage.Kind?
 
     func path(_ tab: Tab) -> Binding<[Page]> {
         Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
@@ -107,8 +109,9 @@ private struct Main: View {
             account.stopSigningIn()
             isCovered = false
         }) { SignInPage().themed() }
+        .fullScreenCover(item: $stage.report, onDismiss: { isCovered = false }) { ReportPage(kind: $0).themed() }
         .onChange(of: account.isSignedIn) { _, isIn in if isIn { stage.isSigningIn = false } }
-        .onChange(of: cinema.isOpen || stage.isSigningIn) { _, isOver in if isOver { isCovered = true } }
+        .onChange(of: cinema.isOpen || stage.isSigningIn || stage.report != nil) { _, isOver in if isOver { isCovered = true } }
         // What is open can belong to the account that is gone.
         .onChange(of: account.round) {
             stage.paths = [:]
@@ -142,7 +145,7 @@ private struct Main: View {
     private func closed() {
         cinema.wasClosed()
         // The next one can be open already.
-        isCovered = cinema.isOpen || stage.isSigningIn
+        isCovered = cinema.isOpen || stage.isSigningIn || stage.report != nil
         HomePage.refreshIfOverdue()
     }
 }
