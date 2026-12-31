@@ -1,5 +1,6 @@
 // What someone chose for watching on the television.
 
+import Network
 import Observation
 import SwiftUI
 
@@ -32,6 +33,9 @@ final class Watching {
         }
     }
 
+    @ObservationIgnored private let network = NWPathMonitor()
+    @ObservationIgnored private var route = Route()
+
     static let heights = [0, 480, 720, 1080]
     static let languages = ["en", "fr", "es", "de", "pt", "it", "nl", "pl", "ru", "uk", "tr", "ar", "hi", "id", "ja", "ko", "zh"]
 
@@ -52,6 +56,18 @@ final class Watching {
         leadsQuality = Quality.isOurs
         captions = saved.string(forKey: "captions") ?? ""
         voice = saved.string(forKey: "voice") ?? "original"
+        network.pathUpdateHandler = { path in
+            // The first one is used. The others only wait, but a VPN always counts.
+            let interfaces = Set(path.availableInterfaces.enumerated().filter { $0.offset == 0 || $0.element.type == .other }.map { $0.element.name })
+            let gateways = Set(path.gateways.map { "\($0)" })
+            let isThere = path.status == .satisfied
+            Task { @MainActor in
+                guard Watching.shared.route.isAnother(interfaces, gateways: gateways, isThere: isThere) else { return }
+                await YouTube.shared.networkChanged()
+            }
+        }
+        // One after the other, or "gone" could come after "back".
+        network.start(queue: DispatchQueue(label: "network", qos: .utility))
     }
 
     private func save(_ value: Any, _ key: String) { UserDefaults.standard.set(value, forKey: key) }
