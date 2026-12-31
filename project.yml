@@ -21,6 +21,7 @@ targets:
       - path: shared/app/Sources/Opened.swift
       - path: shared/app/Sources/Pictures.swift
       - path: shared/app/Sources/Places.swift
+      - path: shared/app/Sources/Quality.swift
       - path: shared/app/Sources/Recovery.swift
       - path: shared/app/Sources/Sponsor.swift
       - path: shared/app/Sources/Stores.swift
