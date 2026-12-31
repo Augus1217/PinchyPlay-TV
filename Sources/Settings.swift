@@ -35,6 +35,14 @@ struct SettingsPage: View {
                     switcher("Go on where you stopped", "Also after watching in YouTube's own app, with an account.", $watching.goesOn)
                     switcher("Play the next video", "When one is over.", $watching.autoplays)
                     choice("Quality", "The tallest picture that is loaded.", $watching.height, Watching.heights) { $0 == 0 ? "Automatic" : "\($0)p" }
+                    if !watching.hidesShorts {
+                        choice("Quality of Shorts", "The tallest picture that is loaded.", $watching.shortsHeight, Watching.heights) { $0 == 0 ? "Automatic" : "\($0)p" }
+                    }
+                    switcher(
+                        "Quick quality",
+                        "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on.",
+                        $watching.leadsQuality
+                    )
                     choice("Captions", "Turned on by themselves when a video has them.", $watching.captions, [""] + Watching.languages) {
                         $0.isEmpty ? "Off" : Watching.name(ofLanguage: $0)
                     }
@@ -53,23 +61,29 @@ struct SettingsPage: View {
                     }
                 }
                 group("Look") {
-                    choice("Color", "Or the color of the video you watch.", $theme.color, theme.choices.map(\.id).filter { $0 != "custom" }) { id in
+                    choice("Color", theme.isAlwaysBlack ? "Always black, day and night. The other colors can be light, too." : "Or the color of the video you watch.", $theme.color, theme.choices.map(\.id).filter { $0 != "custom" }) { id in
                         theme.choices.first { $0.id == id }?.name ?? id
                     }
-                    choice("Light or dark", "", $theme.mode, ThemeStore.Mode.allCases) {
-                        switch $0 {
-                        case .system: "Like this Apple TV"
-                        case .light: "Light"
-                        case .dark: "Dark"
+                    if !theme.isAlwaysBlack {
+                        choice("Light or dark", "", $theme.mode, ThemeStore.Mode.allCases) {
+                            switch $0 {
+                            case .system: "Like this Apple TV"
+                            case .light: "Light"
+                            case .dark: "Dark"
+                            }
                         }
+                        if theme.mode != .light { switcher("Black", "Real black instead of dark grey.", $theme.isBlack) }
                     }
-                    if theme.mode != .light { switcher("Black", "Real black instead of dark grey.", $theme.isBlack) }
                     choice("Movement", "How lively things move.", $theme.movement, ThemeStore.Movement.allCases) { $0.rawValue.capitalized }
                     if theme.movement != .off { switcher("Dancing crab", "Next to the name on Home.", $crabDances) }
                 }
                 group("Updates") {
                     Button { Task { await updates.check() } } label: { Row(name: "Look for a new version", words: "Only of this app, at github.com/TrapNewz/PinchyPlay-TV.", value: updates.words) }
                     switcher("Tell me about new versions", "Looks once a day and says so once.", $updates.tells)
+                }
+                group("Help") {
+                    Button { Stage.shared.report = .bug } label: { Row(name: "Report a bug", words: "Something doesn't work") }
+                    Button { Stage.shared.report = .idea } label: { Row(name: "Request a feature", words: "Something you wish for") }
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     Text("PinchyPlay TV \(Self.version)").font(.google(27, .semibold)).foregroundStyle(palette[.onSurface])
@@ -168,20 +182,24 @@ private struct RowStyle: ButtonStyle {
 
 struct SignInCard: View {
     @Environment(\.palette) private var palette
+    /// The button on it is white in black and white, so the card can't be.
+    private var tones: (words: Tone, ground: Tone) {
+        ThemeStore.shared.isAlwaysBlack ? (.onSecondaryContainer, .secondaryContainer) : (.onPrimaryContainer, .primaryContainer)
+    }
 
     var body: some View {
         HStack(spacing: 40) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Your own YouTube").font(.google(36, .bold)).foregroundStyle(palette[.onPrimaryContainer])
+                Text("Your own YouTube").font(.google(36, .bold)).foregroundStyle(palette[tones.words])
                 Text("Sign in for your recommendations, subscriptions, likes and history.")
                     .font(.google(26))
-                    .foregroundStyle(palette[.onPrimaryContainer].opacity(0.85))
+                    .foregroundStyle(palette[tones.words].opacity(0.85))
             }
             Spacer()
             Button("Sign in") { Stage.shared.isSigningIn = true }.buttonStyle(Pill(isStrong: true))
         }
         .padding(44)
-        .background(palette[.primaryContainer], in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .background(palette[tones.ground], in: RoundedRectangle(cornerRadius: 36, style: .continuous))
         .focusSection()
     }
 }
@@ -235,7 +253,7 @@ struct SignInPage: View {
         address.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "www.", with: "")
     }
 
-    private static func picture(of address: String) -> UIImage? {
+    static func picture(of address: String) -> UIImage? {
         let maker = CIFilter.qrCodeGenerator()
         maker.message = Data((address.contains("://") ? address : "https://\(address)").utf8)
         guard let image = maker.outputImage, let drawn = CIContext().createCGImage(image, from: image.extent) else { return nil }

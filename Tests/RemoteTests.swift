@@ -107,6 +107,61 @@ final class RemoteTests: XCTestCase {
         picture("settings-end")
     }
 
+    /// The most colorful spot of the screen (0 is grey), and its darkest and brightest one.
+    private func look() -> (color: Int, dark: Int, bright: Int) {
+        let (width, height) = (480, 270)
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        guard let image = XCUIScreen.main.screenshot().image.cgImage, let canvas = CGContext(
+            data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return (255, 255, 0) }
+        canvas.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var found = (color: 0, dark: 255, bright: 0)
+        for at in stride(from: 0, to: pixels.count, by: 4) {
+            let spot = pixels[at..<at + 3].map(Int.init)
+            found = (max(found.color, spot.max()! - spot.min()!), min(found.dark, spot.min()!), max(found.bright, spot.max()!))
+        }
+        return found
+    }
+
+    /// Black also when everything else is light, and without any color.
+    func testBlackAndWhite() {
+        start("-mode", "light", "-color", "mono", "-tab", "settings")
+        let color = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Always black'")).firstMatch
+        XCTAssertTrue(color.waitForExistence(timeout: 20), "The settings don't say that it is always black")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Light or dark'")).firstMatch.exists)
+        press(.down, 3)
+        picture("mono-settings")
+        let seen = look()
+        print("Black and white looks like \(seen)")
+        XCTAssertLessThanOrEqual(seen.color, 6, "There is color in it")
+        XCTAssertLessThanOrEqual(seen.dark, 3, "It isn't black")
+        XCTAssertGreaterThanOrEqual(seen.bright, 250, "The chosen row isn't white")
+        start("-mode", "light", "-color", "mono")
+        XCTAssertTrue(app.buttons["Music"].waitForExistence(timeout: 30))
+        press(.down, 2)
+        picture("mono-home", after: 8)
+        start("-mode", "light", "-color", "mono", "-tab", "library")
+        XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 20))
+        picture("mono-library")
+        press(.down, 2)
+        // A white button, and the ring around it says that it is chosen.
+        picture("mono-library-chosen")
+    }
+
+    func testReport() {
+        start("-mode", "dark", "-tab", "settings")
+        let bug = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Report a bug'")).firstMatch
+        XCTAssertTrue(bug.waitForExistence(timeout: 20))
+        for _ in 0..<40 where !bug.hasFocus { press(.down) }
+        XCTAssertTrue(bug.hasFocus, "The remote doesn't get to Report a bug")
+        press(.select)
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "The page to report a bug doesn't open")
+        picture("report")
+        press(.menu)
+        XCTAssertTrue(bug.waitForExistence(timeout: 10), "The page to report a bug doesn't close")
+    }
+
     func testSignIn() {
         start("-mode", "dark", "-tab", "library")
         XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 20))

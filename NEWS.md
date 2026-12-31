@@ -2,6 +2,17 @@
 
 The Publish button copies the part of the newest version into the release.
 
+## 0.4.0
+
+- Thumbnails are sharp again. For some lists YouTube only names small pictures, so the app now asks for the big one
+- "For you" brings new videos every time you reload, and you are told when that didn't work
+- Shorts have their own quality, in the player and in the settings
+- Changing the quality no longer starts the video anew
+- Quick quality, to try out: the app chooses the automatic quality itself and gets sharp faster when your internet does. Off at first, under Settings, Watching
+- New color: Black and white. A real black background, white buttons, no color at all. Settings, Look
+- A source for Atvloadly: add it once, and new versions show up there. The address is in the README
+- Report a bug or request a feature: Settings, Help. Scan the picture, and write on your phone
+
 ## 0.3.9
 
 - **RustTube is now PinchyPlay!** The crab got a name, and so did the app. It is the same app: your settings, your account and your updates stay

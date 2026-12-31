@@ -7,6 +7,8 @@ struct FeedPage<Top: View>: View {
     var list: ListModel
     /// Each video is followed by the ones behind it, as in a playlist.
     var isInOrder = false
+    /// A card came onto the screen.
+    var saw: (Item) -> Void = { _ in }
     var retry: () -> Void
     var more: () -> Void
     @ViewBuilder var top: Top
@@ -57,10 +59,14 @@ struct FeedPage<Top: View>: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 56) {
                 top
+                // There is still something to see, but it is not new.
+                if let problem = list.problem, !list.feed.isEmpty {
+                    Text(said(problem)).font(.google(26)).foregroundStyle(palette[.onSurfaceVariant])
+                }
                 ForEach(Array(blocks.enumerated()), id: \.element.items.first?.id) { _, block in
                     VStack(alignment: .leading, spacing: 28) {
                         if let title = block.title { Heading(words: title) }
-                        if block.layout == .shelf { Shelf(items: block.items) } else { grid(block.items, last) }
+                        if block.layout == .shelf { Shelf(items: block.items, saw: saw) } else { grid(block.items, last) }
                     }
                 }
                 if let problem = list.problem {
@@ -102,7 +108,10 @@ struct FeedPage<Top: View>: View {
             ForEach(items) { item in
                 Card(item: item, rest: rest(after: item))
                     // The next part is asked for before anyone gets to the end.
-                    .onAppear { if last.contains(item.id) { more() } }
+                    .onAppear {
+                        saw(item)
+                        if last.contains(item.id) { more() }
+                    }
             }
         }
         .focusSection()
@@ -121,10 +130,11 @@ struct Heading: View {
 /// Cards in one row.
 struct Shelf: View {
     var items: [Item]
+    var saw: (Item) -> Void = { _ in }
 
     var body: some View {
         ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: Size.gap) { ForEach(items) { Card(item: $0) } }.padding(.vertical, 16)
+            LazyHStack(alignment: .top, spacing: Size.gap) { ForEach(items) { item in Card(item: item).onAppear { saw(item) } } }.padding(.vertical, 16)
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
@@ -157,7 +167,7 @@ private struct DancingCrab: View {
     @Environment(\.scenePhase) private var phase
 
     private var isPaused: Bool {
-        phase != .active || stage.tab != .home || !(stage.paths[.home] ?? []).isEmpty || cinema.isOpen || stage.isSigningIn
+        phase != .active || stage.tab != .home || !(stage.paths[.home] ?? []).isEmpty || cinema.isOpen || stage.isSigningIn || stage.report != nil
     }
 
     var body: some View {
@@ -199,7 +209,7 @@ struct HomePage: View {
     }
 
     var body: some View {
-        FeedPage(list: store.list, retry: { store.load(keeps: !store.list.feed.isEmpty) }, more: { store.more() }) {
+        FeedPage(list: store.list, saw: { store.saw($0) }, retry: { store.load(keeps: !store.list.feed.isEmpty) }, more: { store.more() }) {
             HStack(spacing: 24) {
                 DancingCrab()
                 Text("PinchyPlay").font(.google(46, .bold)).foregroundStyle(palette[.onSurface])
@@ -231,11 +241,7 @@ struct HomePage: View {
     }
 
     private func topic(_ words: String, _ topic: String?) -> some View {
-        Button(said(words)) {
-            // A second press looks for something new.
-            if store.topic == topic { store.load(keeps: true) } else { store.open(topic) }
-        }
-        .buttonStyle(Pill(isOn: store.topic == topic))
+        Button(said(words)) { store.choose(topic) }.buttonStyle(Pill(isOn: store.topic == topic))
     }
 }
 
