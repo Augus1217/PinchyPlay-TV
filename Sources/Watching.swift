@@ -18,6 +18,10 @@ final class Watching {
     var hidesShorts: Bool { didSet { save(hidesShorts, "hidesShorts") } }
     /// The tallest picture, 0 for automatic.
     var height: Int { didSet { save(height, "height") } }
+    /// The same for Shorts.
+    var shortsHeight: Int { didSet { save(shortsHeight, "shortsHeight") } }
+    /// The core decides how sharp a video gets, and not Apple's player. From the next video on.
+    var leadsQuality: Bool { didSet { Quality.isOurs = leadsQuality } }
     /// A language, or nothing at all in the text for "Off".
     var captions: String { didSet { save(captions, "captions") } }
     /// "original", "phone" or a language, see `Voice.wish`.
@@ -42,6 +46,8 @@ final class Watching {
         autoplays = saved.bool(forKey: "autoplays")
         hidesShorts = saved.bool(forKey: "hidesShorts")
         height = saved.integer(forKey: "height")
+        shortsHeight = saved.integer(forKey: "shortsHeight")
+        leadsQuality = Quality.isOurs
         captions = saved.string(forKey: "captions") ?? ""
         voice = saved.string(forKey: "voice") ?? "original"
     }

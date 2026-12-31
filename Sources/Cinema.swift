@@ -46,6 +46,11 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     @ObservationIgnored private var isFreezing = false
     @ObservationIgnored private var opened = Date()
     @ObservationIgnored private var limit: Int?
+    /// Chosen for this video, and not only the limit from the settings.
+    @ObservationIgnored private var isByHand = false
+    @ObservationIgnored private let sharpness = Sharpness()
+    /// Nothing but that height is loaded, see `insist`.
+    @ObservationIgnored private var insists = false
     @ObservationIgnored private var speed: Float = 1
 
     @ObservationIgnored private var loaded: Loaded?
@@ -99,6 +104,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     private override init() {
         super.init()
         screen.player = player
+        sharpness.missed = { [weak self] in self?.insist() }
         screen.delegate = self
         // The television may change to the pictures per second of the video, if that is
         // turned on in the settings of the Apple TV.
@@ -170,7 +176,8 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         played.insert(new.id)
         queue = rest
         startAt = fromStart ? nil : Places.shared.start(of: new)
-        limit = Watching.shared.height > 0 ? Watching.shared.height : nil
+        let height = new.kind == .short ? Watching.shared.shortsHeight : Watching.shared.height
+        (limit, isByHand, insists) = (height > 0 ? height : nil, false, false)
         // In the corner the next one starts there, too.
         if !inCorner { isOpen = true }
         describe()
@@ -219,6 +226,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         opening?.cancel()
         stopRepairing()
         watchingItem = []
+        sharpness.stop()
         if !keepsPicture { player.replaceCurrentItem(with: nil) }
         (page, problem, isWaiting) = (nil, nil, false)
         (seconds, length, startAt, isLive, hasEnded, savedAt) = (0, 0, nil, false, false, 0)
@@ -300,6 +308,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         if recovery.avoidsStreams, isOurs, ways.count > 1 { ways.append(ways.removeFirst()) }
         let new = Playlists(loaded)
         playlists = new
+        new.only = insists ? limit : nil
         let mark = ObjectIdentifier(new)
         new.refused = { Task { @MainActor in
             // An old one doesn't matter anymore.
@@ -314,25 +323,30 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         // The video servers want to see the same agent that asked for the video.
         let options = [AVURLAssetHTTPUserAgentKey: YouTube.agent]
         let asset: AVURLAsset
+        var isOurs = false
         switch ways.removeFirst() {
         case .streams:
             asset = AVURLAsset(url: URL(string: "rusttube://stream/master.m3u8")!, options: options)
-            playlists?.limit = limit
+            isOurs = true
+            if let video = loaded?.player { playlists?.first = isByHand ? limit : Quality.first(of: video, most: wish.most)?.size }
             asset.resourceLoader.setDelegate(playlists, queue: .global(qos: .userInitiated))
         case .address(let url):
             asset = AVURLAsset(url: url, options: options)
         }
-        start(AVPlayerItem(asset: asset))
+        start(AVPlayerItem(asset: asset), isOurs: isOurs)
     }
 
-    private func start(_ next: AVPlayerItem) {
+    /// More lines than the television has are of no use. Apple's player looks after that itself.
+    private var wish: Sharpness.Wish {
+        if isByHand { return Sharpness.Wish(chosen: limit ?? 0) }
+        let screen = UIScreen.main.nativeBounds
+        return Sharpness.Wish(most: limit ?? (Quality.isOurs ? Int(min(screen.width, screen.height)) : 0))
+    }
+
+    private func start(_ next: AVPlayerItem, isOurs: Bool) {
         next.audioTimePitchAlgorithm = .spectral
         speak(next)
-        if let limit {
-            // A square, because a tall video is as high as a wide one is long.
-            let side = loaded?.player.video.filter { $0.size <= limit }.map { max($0.width, $0.height) }.max() ?? limit * 16 / 9
-            next.preferredMaximumResolution = CGSize(width: side, height: side)
-        }
+        sharpness.follow(next, in: player, loaded?.player, isOurs: isOurs, wish: wish)
         (wasReady, aim) = (false, nil)
         watch(next)
         try? AVAudioSession.sharedInstance().setActive(true)
@@ -692,8 +706,22 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     }
 
     private func choose(height: Int?) {
-        guard height != limit else { return }
-        limit = height
+        (limit, isByHand) = (height, height != nil)
+        // Whoever watches one Short after the other doesn't want to choose again each time.
+        if item?.kind == .short { Watching.shared.shortsHeight = height ?? 0 }
+        makeMenus()
+        // Changes while it plays, nothing is loaded again.
+        guard insists else { return sharpness.change(wish) }
+        // The list of this one has nothing else.
+        insists = false
+        again(loaded)
+    }
+
+    /// Apple's player finds the internet too slow for the height that was chosen. Then the video starts again
+    /// with nothing else to choose from, from the same second.
+    private func insist() {
+        guard isByHand, !insists else { return }
+        insists = true
         again(loaded)
     }
 

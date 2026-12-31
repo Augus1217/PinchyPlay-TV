@@ -35,6 +35,14 @@ struct SettingsPage: View {
                     switcher("Go on where you stopped", "Also after watching in YouTube's own app, with an account.", $watching.goesOn)
                     switcher("Play the next video", "When one is over.", $watching.autoplays)
                     choice("Quality", "The tallest picture that is loaded.", $watching.height, Watching.heights) { $0 == 0 ? "Automatic" : "\($0)p" }
+                    if !watching.hidesShorts {
+                        choice("Quality of Shorts", "The tallest picture that is loaded.", $watching.shortsHeight, Watching.heights) { $0 == 0 ? "Automatic" : "\($0)p" }
+                    }
+                    switcher(
+                        "Quick quality",
+                        "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on.",
+                        $watching.leadsQuality
+                    )
                     choice("Captions", "Turned on by themselves when a video has them.", $watching.captions, [""] + Watching.languages) {
                         $0.isEmpty ? "Off" : Watching.name(ofLanguage: $0)
                     }
