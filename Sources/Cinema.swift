@@ -706,6 +706,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     }
 
     private func choose(height: Int?) {
+        guard height != limit || isByHand != (height != nil) else { return }
         (limit, isByHand) = (height, height != nil)
         // Whoever watches one Short after the other doesn't want to choose again each time.
         if item?.kind == .short { Watching.shared.shortsHeight = height ?? 0 }
@@ -720,7 +721,8 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     /// Apple's player finds the internet too slow for the height that was chosen. Then the video starts again
     /// with nothing else to choose from, from the same second.
     private func insist() {
-        guard isByHand, !insists else { return }
+        // New addresses may be on their way. It is asked again after some seconds.
+        guard isByHand, !insists, repairing == nil, renewing == nil else { return }
         insists = true
         again(loaded)
     }

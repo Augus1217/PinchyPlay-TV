@@ -46,6 +46,8 @@ final class Watching {
         autoplays = saved.bool(forKey: "autoplays")
         hidesShorts = saved.bool(forKey: "hidesShorts")
         height = saved.integer(forKey: "height")
+        // Up to 0.3.9 one choice was for both, and nobody should load more than before.
+        if saved.object(forKey: "shortsHeight") == nil { saved.set(height, forKey: "shortsHeight") }
         shortsHeight = saved.integer(forKey: "shortsHeight")
         leadsQuality = Quality.isOurs
         captions = saved.string(forKey: "captions") ?? ""

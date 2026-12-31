@@ -52,7 +52,8 @@ jobs:
             exit 1
           fi
           version=$(about CFBundleShortVersionString)
-          if gh release view "v$version" > /dev/null 2>&1; then
+          # A draft of it is left when the last try was stopped halfway. Nobody can load that.
+          if [ "$(gh release view "v$version" --json isDraft --jq .isDraft 2> /dev/null || true)" = false ]; then
             listed=$(python3 -c 'import json; print(json.load(open("apps.json"))["apps"][0]["versions"][0]["version"])' 2> /dev/null || true)
             if [ "$listed" = "$version" ]; then
               echo "::error title=Already out::Version $version is public already. Nothing was changed."
