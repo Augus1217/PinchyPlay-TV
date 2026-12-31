@@ -13,6 +13,8 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     private(set) var item: Item?
     private(set) var page: Watch?
     private(set) var problem: String?
+    /// The problem is that YouTube takes the app for a bot.
+    @ObservationIgnored private var isRefused = false
     /// Nothing to see yet.
     private(set) var isWaiting = false
     var isOpen = false
@@ -199,9 +201,13 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         staysPaused = false
         stopRepairing()
         recovery = Recovery()
+        let isRefused = self.isRefused
         Task {
-            // As someone else, because the same visitor would only hear the same again.
-            await YouTube.shared.changeVisitor()
+            // As someone else, because the video servers would only refuse the same visitor again.
+            // Not after a refusal as a bot: that would only be a way around it.
+            let isResting = await YouTube.shared.isResting
+            if !isRefused, !isResting { await YouTube.shared.changeVisitor() }
+            await YouTube.shared.askAgain()
             if self.item?.id == item.id { load(item) }
         }
     }
@@ -261,7 +267,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
             play(loaded?.voice.flatMap { Loaded(new.reply, voice: $0) } ?? new)
         } catch {
             guard !Task.isCancelled, item?.id == id else { return }
-            fail(error.localizedDescription)
+            fail(error.localizedDescription, isRefused: Problem.isBot(error))
         }
     }
 
@@ -276,8 +282,9 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         learnStanding(id)
     }
 
-    private func fail(_ words: String) {
+    private func fail(_ words: String, isRefused: Bool = false) {
         awake.letGo()
+        self.isRefused = isRefused
         isWaiting = false
         problem = words
         closeCorner()
@@ -496,7 +503,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
                 switch answer {
                 case .success(let loaded): return play(loaded)
                 case .failure(let error) where Problem.isGone(error): continue
-                case .failure(let error): return ways.isEmpty ? fail(error.localizedDescription) : tryNextWay()
+                case .failure(let error): return ways.isEmpty ? fail(error.localizedDescription, isRefused: Problem.isBot(error)) : tryNextWay()
                 }
             }
             fail(Problem.offline.localizedDescription)

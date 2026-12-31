@@ -2,6 +2,14 @@
 
 The Publish button copies the part of the newest version into the release.
 
+## 0.4.2
+
+The same number as the iPhone app.
+
+- When YouTube refuses the app, which happens a lot with a VPN, it asks once and then stops for ten minutes. Before, it asked up to four times for each video
+- It asks again at once when you choose "Try again" or when the Apple TV is on another network
+- The message says more clearly what is going on
+
 ## 0.4.0
 
 - Thumbnails are sharp again. For some lists YouTube only names small pictures, so the app now asks for the big one
