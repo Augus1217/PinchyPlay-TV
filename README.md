@@ -31,6 +31,20 @@ There are no downloads and no comments.
 
 Needs tvOS 18 or newer, and a computer. Apple does not allow apps like this in the App Store.
 
+**Atvloadly**
+
+1. In [Atvloadly](https://github.com/bitxeno/atvloadly) 0.6 or newer, open **Settings**, **AltStore Sources** and add this one:
+
+   ```
+   https://raw.githubusercontent.com/TrapNewz/PinchyPlay-TV/main/apps.json
+   ```
+
+2. On its install page choose **Source** and take PinchyPlay TV from there. Atvloadly looks for new versions by itself, and installs them if you allow it.
+
+The list is there once version 0.4.0 is out. It is only for Apple TV, the iPhone app has its own.
+
+**Other tools**
+
 1. Download `PinchyPlayTV.ipa` from the [releases](https://github.com/TrapNewz/PinchyPlay-TV/releases). It is not signed.
 2. Install it with a tool that signs apps for Apple TV, for example Sideloadly.
 
