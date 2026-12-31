@@ -170,20 +170,24 @@ private struct RowStyle: ButtonStyle {
 
 struct SignInCard: View {
     @Environment(\.palette) private var palette
+    /// The button on it is white in black and white, so the card can't be.
+    private var tones: (words: Tone, ground: Tone) {
+        ThemeStore.shared.isAlwaysBlack ? (.onSecondaryContainer, .secondaryContainer) : (.onPrimaryContainer, .primaryContainer)
+    }
 
     var body: some View {
         HStack(spacing: 40) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Your own YouTube").font(.google(36, .bold)).foregroundStyle(palette[.onPrimaryContainer])
+                Text("Your own YouTube").font(.google(36, .bold)).foregroundStyle(palette[tones.words])
                 Text("Sign in for your recommendations, subscriptions, likes and history.")
                     .font(.google(26))
-                    .foregroundStyle(palette[.onPrimaryContainer].opacity(0.85))
+                    .foregroundStyle(palette[tones.words].opacity(0.85))
             }
             Spacer()
             Button("Sign in") { Stage.shared.isSigningIn = true }.buttonStyle(Pill(isStrong: true))
         }
         .padding(44)
-        .background(palette[.primaryContainer], in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .background(palette[tones.ground], in: RoundedRectangle(cornerRadius: 36, style: .continuous))
         .focusSection()
     }
 }
