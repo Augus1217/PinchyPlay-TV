@@ -75,10 +75,10 @@ struct ProfilesGroup: View {
                 .focusSection()
                 if profiles.current.isAnonymous {
                     Button { profiles.choose(profiles.before) } label: {
-                        Row(name: String(localized: "Back to \(profiles.before.name)"), words: "Ends the anonymous profile. Nothing of it is kept.")
+                        Row(name: "Leave the anonymous profile", words: "Nothing you searched for or watched there is kept.")
                     }
                 } else {
-                    Button { edit(profiles.current) } label: { Row(name: String(localized: "Change \(profiles.current.name)"), words: "Name, color, or remove it.") }
+                    Button { edit(profiles.current) } label: { Row(name: "Change this profile", words: "Name, color, or remove it.") }
                 }
             }
             if profiles.isShown {
@@ -88,7 +88,7 @@ struct ProfilesGroup: View {
                         Text("Use the last profile").tag(Profiles.Start.last)
                     }
                 } label: {
-                    Row(name: "When PinchyPlay starts", words: "Coming back to the app is no start.", value: profiles.start == .ask ? "Ask which profile" : "Use the last profile")
+                    Row(name: "When PinchyPlay starts", words: "Only after it was closed, not when you come back to it.", value: profiles.start == .ask ? "Ask which profile" : "Use the last profile")
                 }
                 .menuStyle(.button)
             }
@@ -117,7 +117,7 @@ struct AnonymousCard: View {
                     .foregroundStyle(palette[.onSurfaceVariant])
             }
             Spacer()
-            Button("Back to \(profiles.before.name)") { profiles.choose(profiles.before) }.buttonStyle(Pill(isStrong: true))
+            Button("Leave") { profiles.choose(profiles.before) }.buttonStyle(Pill(isStrong: true))
         }
         .padding(44)
         .background(palette[.surfaceContainer], in: RoundedRectangle(cornerRadius: 36, style: .continuous))
@@ -137,7 +137,6 @@ struct ProfilePage: View {
     @State private var profile: Profile
     @State private var isRemoving = false
     @State private var stage = Stage.shared
-    @FocusState private var isNaming: Bool
     @Environment(\.palette) private var palette
 
     init(_ edited: Edited) {
@@ -154,8 +153,10 @@ struct ProfilePage: View {
                 Face(profile: profile, size: 360)
                 VStack(alignment: .leading, spacing: 40) {
                     Text(isNew ? "New profile" : "Change profile").font(.google(50, .bold)).foregroundStyle(palette[.onSurface]).accessibilityAddTraits(.isHeader)
-                    TextField("Name", text: $profile.name).font(.google(32)).focused($isNaming).frame(width: 760)
-                    HStack(spacing: 28) { ForEach(Profile.colors.indices, id: \.self) { swatch($0) } }.padding(.vertical, 10).focusSection()
+                    TextField("Name", text: $profile.name).frame(width: 760)
+                    HStack(spacing: 28) { ForEach(Profile.colors.indices, id: \.self) { swatch($0) } }
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     if isNew {
                         Text("With its own sign-in, history, searches and places in videos.").font(.google(25)).foregroundStyle(palette[.onSurfaceVariant])
                     }
@@ -164,6 +165,8 @@ struct ProfilePage: View {
                         Button("Cancel") { stage.edited = nil }.buttonStyle(Pill())
                         if !isNew, Profiles.shared.canRemove(profile) { Button("Remove") { isRemoving = true }.buttonStyle(Pill()) }
                     }
+                    // As wide as the colors, so that the way down leads here from each of them.
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .focusSection()
                 }
                 .frame(width: 860, alignment: .leading)

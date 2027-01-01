@@ -350,9 +350,14 @@ final class RemoteTests: XCTestCase {
     private func go(to words: String, _ way: XCUIRemote.Button, back: XCUIRemote.Button? = nil, _ most: Int = 10) {
         let aim = button(words)
         XCTAssertTrue(aim.waitForExistence(timeout: 15), "There is no \(words)")
-        for _ in 0..<most where !aim.hasFocus { press(way) }
-        if let back { for _ in 0..<most * 2 where !aim.hasFocus { press(back) } }
-        XCTAssertTrue(aim.hasFocus, "The remote doesn't get to \(words), but to \(chosen.label)")
+        var seen = [chosen.label]
+        func move(_ way: XCUIRemote.Button) {
+            press(way)
+            seen.append(chosen.label)
+        }
+        for _ in 0..<most where !aim.hasFocus { move(way) }
+        if let back { for _ in 0..<most * 2 where !aim.hasFocus { move(back) } }
+        XCTAssertTrue(aim.hasFocus, "The remote doesn't get to \(words). It went to: \(seen.joined(separator: " | "))")
     }
 
     /// Home of a profile. The round button says whose it is.
@@ -430,7 +435,7 @@ final class RemoteTests: XCTestCase {
         press(.menu)
         press(.menu)
         start("-mode", "dark", "-keepsProfiles", "-tab", "settings", "-searches", "only mine")
-        go(to: "Back to Me", .down, 4)
+        go(to: "Leave the anonymous profile", .down, 4)
         picture("anonymous-settings")
         XCTAssertFalse(app.buttons["Sign in"].exists)
         press(.select)
@@ -445,8 +450,12 @@ final class RemoteTests: XCTestCase {
     /// Asks when it starts, and not when somebody comes back to it.
     func testAskAtStart() {
         start("-mode", "dark", "-tab", "settings")
-        press(.down)
-        go(to: "When PinchyPlay starts", .down, 5)
+        // A row with a menu doesn't say its words while it has the focus. But it is where they are.
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'When PinchyPlay starts'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "There is no choice for the start")
+        func isChosen() -> Bool { chosen.frame.insetBy(dx: -10, dy: -10).contains(CGPoint(x: row.frame.midX, y: row.frame.midY)) }
+        for _ in 0..<6 where !isChosen() { press(.down) }
+        XCTAssertTrue(isChosen(), "The remote doesn't get to the choice for the start")
         press(.select)
         let ask = thing("Ask which profile")
         XCTAssertTrue(ask.waitForExistence(timeout: 5), "There is nothing to choose for the start")
@@ -454,7 +463,9 @@ final class RemoteTests: XCTestCase {
         // The other one is chosen, and this one is above it.
         press(.up)
         press(.select)
-        XCTAssertTrue(button("When PinchyPlay starts").label.contains("Ask which profile"), "It didn't take the choice")
+        press(.down)
+        XCTAssertTrue(thing("Ask which profile").exists || row.label.contains("Ask which profile"), "It didn't take the choice, but says \(row.label)")
+        picture("start-chosen")
         start("-mode", "dark", "-keepsProfiles")
         XCTAssertTrue(thing("Who's watching?").waitForExistence(timeout: 20), "It doesn't ask")
         XCTAssertFalse(app.buttons["Music"].exists, "Something is loaded before the answer")
@@ -480,7 +491,7 @@ final class RemoteTests: XCTestCase {
         makeProfile()
         start("-mode", "light", "-keepsProfiles", "-tab", "settings")
         press(.down)
-        go(to: "Change Profile 2", .down, 3)
+        go(to: "Change this profile", .down, 3)
         press(.select)
         XCTAssertTrue(app.buttons["Remove"].waitForExistence(timeout: 10))
         press(.down, 2)
@@ -504,9 +515,13 @@ final class RemoteTests: XCTestCase {
     /// A video goes on in the corner. It ends, and its place stays with whoever watched it.
     func testProfileWithVideo() {
         start("-mode", "dark", "-demo", "YES", "-corner", "YES")
-        XCTAssertTrue(app.buttons["Music"].waitForExistence(timeout: 60), "The video doesn't go to the corner")
+        // Home is behind the player from the start.
+        for _ in 0..<60 where !app.buttons["Music"].exists || !app.buttons["Music"].isHittable { Thread.sleep(forTimeInterval: 1) }
+        XCTAssertTrue(app.buttons["Music"].isHittable, "The video doesn't go to the corner")
         Thread.sleep(forTimeInterval: 2)
         let card = button("A video to look at the player with")
+        // Wherever the player left the focus
+        press(.up, 4)
         change(to: "Anonymous")
         XCTAssertFalse(card.waitForExistence(timeout: 4), "It shows what another profile watched")
         picture("video-anonymous")
