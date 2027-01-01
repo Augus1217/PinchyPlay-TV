@@ -112,7 +112,7 @@ struct AnonymousCard: View {
             Face(profile: .anonymous, size: 110)
             VStack(alignment: .leading, spacing: 8) {
                 Text("You are anonymous").font(.google(36, .bold)).foregroundStyle(palette[.onSurface])
-                Text("Nobody is signed in, and nothing you search or watch is saved here. YouTube and your network still see the connection.")
+                Text("Nobody is signed in, and nothing you search for or watch is saved here. YouTube and your network still see your connection.")
                     .font(.google(26))
                     .foregroundStyle(palette[.onSurfaceVariant])
             }

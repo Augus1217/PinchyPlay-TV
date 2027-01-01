@@ -500,9 +500,9 @@ final class RemoteTests: XCTestCase {
         press(.select)
         XCTAssertTrue(thing("Remove Profile 2?").waitForExistence(timeout: 5), "It doesn't ask first")
         picture("profile-remove", after: 1)
-        // "Remove" and "Cancel" are below each other or side by side.
-        let sure = app.alerts.buttons["Remove"].exists ? app.alerts.buttons["Remove"] : app.buttons["Remove"]
-        for way in [XCUIRemote.Button.up, .left] where !sure.hasFocus { press(way) }
+        XCTAssertEqual(chosen.label, "Cancel", "A second press by mistake would remove it")
+        press(.right)
+        XCTAssertEqual(chosen.label, "Remove")
         press(.select)
         isHome(of: "Me")
         press(.down)
@@ -519,7 +519,8 @@ final class RemoteTests: XCTestCase {
         for _ in 0..<60 where !app.buttons["Music"].exists || !app.buttons["Music"].isHittable { Thread.sleep(forTimeInterval: 1) }
         XCTAssertTrue(app.buttons["Music"].isHittable, "The video doesn't go to the corner")
         Thread.sleep(forTimeInterval: 2)
-        let card = button("A video to look at the player with")
+        // Its length and how far it was watched come before the title.
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'A video to look at the player with'")).firstMatch
         // Wherever the player left the focus
         press(.up, 4)
         change(to: "Anonymous")
