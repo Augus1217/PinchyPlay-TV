@@ -337,6 +337,15 @@ final class RemoteTests: XCTestCase {
         press(.menu)
         XCTAssertTrue(close.waitForNonExistence(timeout: 5), "The words don't go away")
         picture("video-closed")
+        // YouTube's answer once came while the player was still coming up, and the app was gone.
+        // Now it knows the answer already and is even quicker.
+        for turn in 1...5 {
+            Thread.sleep(forTimeInterval: 1)
+            press(.select)
+            XCTAssertTrue(close.waitForExistence(timeout: 25), "No words the \(turn). time")
+            press(.menu)
+            XCTAssertTrue(close.waitForNonExistence(timeout: 5), "The words don't go away the \(turn). time")
+        }
         XCTAssertEqual(app.state, .runningForeground)
     }
 

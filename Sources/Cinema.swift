@@ -47,6 +47,8 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     /// The app stops a video itself for a moment, see `takeOver`.
     @ObservationIgnored private var isFreezing = false
     @ObservationIgnored private var opened = Date()
+    /// When the video was asked for last. That is also when the player came onto the screen.
+    @ObservationIgnored private var began = Date.distantPast
     @ObservationIgnored private var limit: Int?
     /// Chosen for this video, and not only the limit from the settings.
     @ObservationIgnored private var isByHand = false
@@ -256,6 +258,7 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
 
     private func load(_ item: Item) {
         opening?.cancel()
+        began = Date()
         problem = nil
         isWaiting = true
         opening = Task {
@@ -290,6 +293,17 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     }
 
     private func fail(_ words: String, isRefused: Bool = false) {
+        // YouTube can say no while tvOS still moves the focus into the player. The words take its
+        // place, and losing it right then ends the app.
+        let wait = 1.2 + began.timeIntervalSinceNow
+        if isOpen, wait > 0 {
+            let mine = began
+            Task {
+                try? await Task.sleep(for: .seconds(wait))
+                if mine == began, item != nil { fail(words, isRefused: isRefused) }
+            }
+            return
+        }
         awake.letGo()
         self.isRefused = isRefused
         isWaiting = false
