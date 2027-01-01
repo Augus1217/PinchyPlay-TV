@@ -12,7 +12,7 @@ final class Watching {
     var goesOn: Bool {
         didSet {
             save(goesOn, "goesOn")
-            if !goesOn { Places.shared.forget() }
+            if !goesOn { Profiles.shared.forgetPlaces() }
         }
     }
     var autoplays: Bool { didSet { save(autoplays, "autoplays") } }

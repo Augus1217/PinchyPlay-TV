@@ -167,7 +167,7 @@ private struct DancingCrab: View {
     @Environment(\.scenePhase) private var phase
 
     private var isPaused: Bool {
-        phase != .active || stage.tab != .home || !(stage.paths[.home] ?? []).isEmpty || cinema.isOpen || stage.isSigningIn || stage.report != nil
+        phase != .active || stage.tab != .home || !(stage.paths[.home] ?? []).isEmpty || cinema.isOpen || stage.isSigningIn || stage.report != nil || stage.isCovered
     }
 
     var body: some View {
@@ -184,6 +184,7 @@ struct HomePage: View {
     @State private var account = Account.shared
     @State private var places = Places.shared
     @State private var watching = Watching.shared
+    @State private var profiles = Profiles.shared
     @Environment(\.palette) private var palette
 
     /// The Apple TV slept while a video was open. Then the list waits until that is closed.
@@ -214,9 +215,11 @@ struct HomePage: View {
                 DancingCrab()
                 Text("PinchyPlay").font(.google(46, .bold)).foregroundStyle(palette[.onSurface])
                 Spacer()
-                if !account.isSignedIn { Button("Sign in") { Stage.shared.isSigningIn = true }.buttonStyle(Pill(isOn: true)) }
+                if !account.isSignedIn, !profiles.current.isAnonymous { Button("Sign in") { Stage.shared.isSigningIn = true }.buttonStyle(Pill(isOn: true)) }
+                if profiles.areSeen { OpenProfile() }
             }
             .focusSection()
+            if profiles.current.isAnonymous { AnonymousCard() }
             let unfinished = places.unfinished.filter { !watching.hidesShorts || $0.kind != .short }
             if !unfinished.isEmpty {
                 VStack(alignment: .leading, spacing: 28) {
@@ -252,14 +255,12 @@ struct SearchPage: View {
     @State private var words = ""
     @State private var asked = ""
     @State private var suggestions: [String] = []
-    @AppStorage("searches") private var saved = ""
-
-    /// The last searches, on this Apple TV only.
-    private var recent: [String] { saved.split(separator: "\n").map(String.init) }
+    /// The last ones of this profile, on this Apple TV only.
+    @State private var searches = Searches.shared
 
     var body: some View {
         FeedPage(list: list, retry: { search(asked) }, more: { list.more(kind: "searchmore") }) {
-            let proposals = words.isEmpty ? recent : suggestions
+            let proposals = words.isEmpty ? searches.all : suggestions
             if !proposals.isEmpty {
                 Pills {
                     ForEach(proposals, id: \.self) { proposal in
@@ -308,8 +309,7 @@ struct SearchPage: View {
     }
 
     private func remember(_ query: String) {
-        guard !query.isEmpty else { return }
-        saved = ([query] + recent.filter { $0 != query }).prefix(12).joined(separator: "\n")
+        if !query.isEmpty { searches.add(query) }
     }
 }
 
@@ -381,8 +381,9 @@ struct MinePage: View {
     private func load(keeps: Bool = false) {
         (shown, since) = (wish, Date())
         if page == "subscriptions" { Subscribed.shared.load(again: keeps) }
+        let session = Account.shared.session
         list.load(keeps: keeps) { [page] in
-            let key = try await Account.shared.key()
+            let key = try await session.key()
             switch page {
             case "playlists": return try await YouTube.shared.playlists(key: key)
             case _ where Item.isPrivate(page): return try await YouTube.shared.ownPlaylist(page, key: key)
@@ -457,7 +458,7 @@ struct ChannelPage: View {
 
     private func learn() async {
         isSubscribed = nil
-        guard account.isSignedIn, let id = channel.id, let key = try? await account.key() else { return }
+        guard account.isSignedIn, let id = channel.id, let key = try? await account.session.key() else { return }
         let found = await YouTube.shared.standing(nil, channel: id, key: key)
         // No answer doesn't mean no.
         if let found, !Task.isCancelled { withAnimation(Motion.effect) { isSubscribed = found.subscribed ?? false } }
@@ -467,9 +468,11 @@ struct ChannelPage: View {
         guard let id = channel.id else { return }
         let before = isSubscribed
         isSubscribed = on
+        let session = account.session
         Task {
             do {
-                try await YouTube.shared.subscribe(to: id, on, key: account.key())
+                try await YouTube.shared.subscribe(to: id, on, key: session.key())
+                guard session === account.session else { return }
                 Subscribed.shared.changed(channel, isSubscribed: on)
             } catch {
                 isSubscribed = before

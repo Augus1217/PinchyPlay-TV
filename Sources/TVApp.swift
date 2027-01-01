@@ -6,10 +6,16 @@ import SwiftUI
 
 @main
 struct RustTubeTV: App {
-    init() { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback) }
+    init() {
+        #if DEBUG
+        // Before anything asks for a profile.
+        Trying.clean()
+        #endif
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+    }
 
     var body: some Scene {
-        WindowGroup { Main().themed() }
+        WindowGroup { Entrance().themed() }
     }
 }
 
@@ -30,6 +36,18 @@ final class Stage {
     var isSigningIn = false
     /// The page that leads to GitHub on a phone.
     var report: ReportPage.Kind?
+    /// "Who's watching?", asked for with the button on Home.
+    var isChoosing = false
+    /// The profile that is made or changed.
+    var edited: ProfilePage.Edited?
+    /// One of the two lies over everything.
+    var isCovered: Bool { isChoosing || edited != nil }
+
+    /// Another profile starts at the start, and not on a page the last one had open.
+    func leaveProfile() {
+        (tab, paths) = (.home, [:])
+        (isSigningIn, report, isChoosing, edited) = (false, nil, false, nil)
+    }
 
     func path(_ tab: Tab) -> Binding<[Page]> {
         Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
@@ -77,6 +95,30 @@ extension View {
     func themed() -> some View { modifier(Themed()) }
 }
 
+/// Asks who is watching, if someone wants that, and shows the app for one profile. With another
+/// profile everything is built anew, so that no page keeps what the last one had on it.
+private struct Entrance: View {
+    @State private var profiles = Profiles.shared
+    @State private var stage = Stage.shared
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        ZStack {
+            palette[.surface].ignoresSafeArea()
+            if profiles.isAsking {
+                ProfileChooser()
+            } else if profiles.isChanging {
+                ProgressView().scaleEffect(1.6)
+            } else {
+                Main().id(profiles.round)
+            }
+        }
+        // Here and not on the pages: these stay while the app is built anew.
+        .fullScreenCover(isPresented: $stage.isChoosing) { ProfileChooser().themed() }
+        .fullScreenCover(item: $stage.edited) { ProfilePage($0).themed() }
+    }
+}
+
 private struct Main: View {
     @State private var stage = Stage.shared
     @State private var cinema = Cinema.shared
@@ -120,7 +162,7 @@ private struct Main: View {
         // Never over a video: it waits until that is closed.
         .alert(
             "PinchyPlay TV \(updates.offer?.number ?? "") is here",
-            isPresented: Binding(get: { updates.offer != nil && !isCovered }, set: { if !$0 { updates.wasShown() } })
+            isPresented: Binding(get: { updates.offer != nil && !isCovered && !stage.isCovered }, set: { if !$0 { updates.wasShown() } })
         ) {
             Button("OK") {}
             Button("Don't tell me about updates") { updates.tells = false }
@@ -170,12 +212,34 @@ private struct Pages<Start: View>: View {
 #if DEBUG
 /// Lets a test open any page. Not part of the app people get.
 enum Trying {
+    /// `-freshProfiles YES`: only the first profile, without what earlier tests left in it.
+    static func clean() {
+        let saved = UserDefaults.standard
+        guard saved.bool(forKey: "freshProfiles") else { return }
+        for key in ["profiles", "profile", "profileBefore", "profileStart", "showsProfiles"] { saved.removeObject(forKey: key) }
+        _ = Keychain.write(Data(), "Profiles")
+        Drawer(id: Profile.first).empty()
+        try? FileManager.default.removeItem(at: URL.own.appending(path: "profiles"))
+    }
+
+    @MainActor private static var hasStarted = false
+
+    /// Once. With another profile the pages are built anew, and that is no start.
     @MainActor
     static func start() {
+        guard !hasStarted else { return }
+        hasStarted = true
         let wish = UserDefaults.standard
         if let tab = wish.string(forKey: "tab").flatMap(Stage.Tab.init) { Stage.shared.tab = tab }
         if wish.bool(forKey: "account") { Subscribed.shared.showDemo() }
-        if wish.bool(forKey: "demo") { Cinema.shared.openDemo() }
+        guard wish.bool(forKey: "demo") else { return }
+        Cinema.shared.openDemo()
+        // Places count from the 16th second on.
+        guard wish.bool(forKey: "corner") else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(22))
+            Cinema.shared.goToCorner()
+        }
     }
 }
 #endif

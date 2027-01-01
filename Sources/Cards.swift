@@ -144,6 +144,97 @@ struct SmallChannel: View {
     }
 }
 
+// MARK: Profiles
+
+/// The picture of a profile: its color and the first letter of its name.
+struct Face: View {
+    var profile: Profile
+    var size: CGFloat
+    @Environment(\.palette) private var palette
+
+    /// In black and white nothing has a color, and the letter has to do.
+    private var isGrey: Bool { ThemeStore.shared.isAlwaysBlack }
+
+    var body: some View {
+        Circle()
+            .fill(isGrey ? palette[.surfaceHighest] : profile.paint)
+            .frame(width: size, height: size)
+            .overlay {
+                Group {
+                    if profile.isAnonymous { Image(systemName: "sunglasses.fill").font(.system(size: size * 0.4)) } else { Text(profile.letter).font(.google(size * 0.46, .semibold)) }
+                }
+                .foregroundStyle(isGrey ? palette[.onSurface] : .white)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// A profile to choose, with its name below.
+struct ProfileButton: View {
+    var profile: Profile
+    var size: CGFloat = 150
+    var isOpen = false
+    var action: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 20) {
+                Face(profile: profile, size: size)
+                    .modifier(Lifted(edge: Circle()))
+                    .overlay(alignment: .bottomTrailing) { if isOpen { mark } }
+                Words(title: profile.title, details: "", lines: 1).multilineTextAlignment(.center).frame(width: size + 50)
+            }
+        }
+        .buttonStyle(Bare())
+        .accessibilityLabel(profile.title)
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
+    }
+
+    private var mark: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: size * 0.15, weight: .bold))
+            .foregroundStyle(palette[.onPrimary])
+            .frame(width: size * 0.3, height: size * 0.3)
+            .background(palette[.primary], in: Circle())
+            .overlay { Circle().stroke(palette[.surface], lineWidth: 5) }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Makes a new one.
+struct NewProfileButton: View {
+    var size: CGFloat = 150
+    var action: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 20) {
+                Circle()
+                    .fill(palette[.surfaceHigh])
+                    .frame(width: size, height: size)
+                    .overlay { Image(systemName: "plus").font(.system(size: size * 0.34, weight: .medium)).foregroundStyle(palette[.onSurfaceVariant]) }
+                    .modifier(Lifted(edge: Circle()))
+                Words(title: said("New profile"), details: "", lines: 1).multilineTextAlignment(.center).frame(width: size + 50)
+            }
+        }
+        .buttonStyle(Bare())
+        .accessibilityLabel("New profile")
+    }
+}
+
+/// The open profile at the top of Home. It leads to the others.
+struct OpenProfile: View {
+    @State private var profiles = Profiles.shared
+
+    var body: some View {
+        Button { Stage.shared.isChoosing = true } label: { Face(profile: profiles.current, size: 74).modifier(Lifted(edge: Circle())) }
+            .buttonStyle(Bare())
+            .accessibilityLabel("Change profile, \(profiles.current.title) is open")
+    }
+}
+
 /// What a long press on the remote offers.
 private struct MoreToDo: ViewModifier {
     var item: Item

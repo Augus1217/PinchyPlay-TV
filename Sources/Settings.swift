@@ -5,6 +5,7 @@ import SwiftUI
 
 struct SettingsPage: View {
     @State private var account = Account.shared
+    @State private var profiles = Profiles.shared
     @State private var watching = Watching.shared
     @State private var theme = ThemeStore.shared
     @State private var updates = Updates.shared
@@ -20,7 +21,9 @@ struct SettingsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 48) {
                 Heading(words: "Settings")
-                group("YouTube account") {
+                ProfilesGroup()
+                // Nobody signs in there.
+                if !profiles.current.isAnonymous { group("YouTube account") {
                     if account.isSignedIn {
                         Button { account.signOut() } label: { Row(name: "Sign out", words: "This Apple TV forgets the account.") }
                         switcher("Watch history", "Videos you watch go into your YouTube history and shape your recommendations.", $account.keepsHistory)
@@ -30,7 +33,7 @@ struct SettingsPage: View {
                         }
                         switcher("Remember videos here", "The last 30, for recommendations without an account.", $keepsWatched)
                     }
-                }
+                } }
                 group("Watching") {
                     switcher("Go on where you stopped", "Also after watching in YouTube's own app, with an account.", $watching.goesOn)
                     switcher("Play the next video", "When one is over.", $watching.autoplays)
@@ -108,13 +111,7 @@ struct SettingsPage: View {
         }
     }
 
-    private func group(_ title: String, @ViewBuilder _ rows: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(said(title)).font(.google(25, .semibold)).foregroundStyle(palette[.primary]).padding(.leading, 34).accessibilityAddTraits(.isHeader)
-            rows().buttonStyle(RowStyle())
-        }
-        .focusSection()
-    }
+    private func group(_ title: String, @ViewBuilder _ rows: () -> some View) -> some View { SettingsGroup(title: title, rows: rows) }
 
     private func switcher(_ name: String, _ words: String, _ value: Binding<Bool>) -> some View {
         Button { withAnimation(Motion.spatialFast) { value.wrappedValue.toggle() } } label: {
@@ -135,7 +132,23 @@ struct SettingsPage: View {
     }
 }
 
-private struct Row: View {
+struct SettingsGroup<Rows: View>: View {
+    var title: String
+    @ViewBuilder var rows: Rows
+    @Environment(\.palette) private var palette
+
+    init(title: String, @ViewBuilder rows: () -> Rows) { (self.title, self.rows) = (title, rows()) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(said(title)).font(.google(25, .semibold)).foregroundStyle(palette[.primary]).padding(.leading, 34).accessibilityAddTraits(.isHeader)
+            rows.buttonStyle(RowStyle())
+        }
+        .focusSection()
+    }
+}
+
+struct Row: View {
     var name: String
     var words: String
     var value: String?
@@ -157,7 +170,7 @@ private struct Row: View {
     }
 }
 
-private struct RowStyle: ButtonStyle {
+struct RowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { Shape(configuration: configuration) }
 
     private struct Shape: View {
@@ -181,13 +194,16 @@ private struct RowStyle: ButtonStyle {
 // MARK: Signing in
 
 struct SignInCard: View {
+    @State private var profiles = Profiles.shared
     @Environment(\.palette) private var palette
     /// The button on it is white in black and white, so the card can't be.
     private var tones: (words: Tone, ground: Tone) {
         ThemeStore.shared.isAlwaysBlack ? (.onSecondaryContainer, .secondaryContainer) : (.onPrimaryContainer, .primaryContainer)
     }
 
-    var body: some View {
+    var body: some View { if profiles.current.isAnonymous { AnonymousCard() } else { card } }
+
+    private var card: some View {
         HStack(spacing: 40) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Your own YouTube").font(.google(36, .bold)).foregroundStyle(palette[tones.words])
