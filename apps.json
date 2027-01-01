@@ -17,12 +17,12 @@
       "category": "entertainment",
       "versions": [
         {
-          "version": "0.4.2",
-          "buildVersion": "9",
-          "date": "2026-12-31T23:02:22Z",
-          "localizedDescription": "- When YouTube refuses the app, which happens a lot with a VPN, it asks once and then stops for ten minutes. Before, it asked up to four times for each video\n- It asks again at once when you choose \"Try again\" or when the Apple TV is on another network\n- The message says more clearly what is going on",
-          "downloadURL": "https://github.com/TrapNewz/PinchyPlay-TV/releases/download/v0.4.2/PinchyPlayTV.ipa",
-          "size": 1945296,
+          "version": "0.4.3",
+          "buildVersion": "10",
+          "date": "2027-01-01T03:17:04Z",
+          "localizedDescription": "- Profiles: everybody at home gets their own, with their own YouTube sign-in, history, searches and \"Continue watching\". They are at the top of the settings, and the round button on Home changes between them. What was in the app until now becomes the first one, and nothing gets lost\n- An anonymous profile for searching and watching: nobody is signed in, and nothing is saved on the Apple TV. YouTube and your network still see the connection\n- When PinchyPlay starts, it can ask who is watching, or go on with the last profile. You choose, in the settings",
+          "downloadURL": "https://github.com/TrapNewz/PinchyPlay-TV/releases/download/v0.4.3/PinchyPlayTV.ipa",
+          "size": 2049046,
           "minOSVersion": "18.0"
         }
       ],
