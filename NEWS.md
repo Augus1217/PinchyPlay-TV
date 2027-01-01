@@ -2,6 +2,12 @@
 
 The Publish button copies the part of the newest version into the release.
 
+## 0.4.3
+
+- Profiles: everybody at home gets their own, with their own YouTube sign-in, history, searches and "Continue watching". They are at the top of the settings, and the round button on Home changes between them. What was in the app until now becomes the first one, and nothing gets lost
+- An anonymous profile for searching and watching: nobody is signed in, and nothing is saved on the Apple TV. YouTube and your network still see the connection
+- When PinchyPlay starts, it can ask who is watching, or go on with the last profile. You choose, in the settings
+
 ## 0.4.2
 
 The same number as the iPhone app.

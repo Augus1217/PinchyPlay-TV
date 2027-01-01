@@ -11,7 +11,10 @@ final class RemoteTests: XCTestCase {
 
     private func start(_ arguments: String...) {
         // Xcode waits until nothing moves, and the crab never stops.
-        app.launchArguments = arguments.contains("-crabDances") ? arguments : arguments + ["-crabDances", "NO"]
+        var all = arguments.contains("-crabDances") ? arguments : arguments + ["-crabDances", "NO"]
+        // Profiles stay between two starts, and each walk begins with only the first one.
+        if let place = all.firstIndex(of: "-keepsProfiles") { all.remove(at: place) } else { all += ["-freshProfiles", "YES"] }
+        app.launchArguments = all
         app.launch()
     }
 
@@ -92,7 +95,7 @@ final class RemoteTests: XCTestCase {
         // For iOS a button that can be on or off is a switch.
         let shorts = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hide Shorts'")).firstMatch
         XCTAssertTrue(shorts.waitForExistence(timeout: 20))
-        for _ in 0..<14 where !shorts.hasFocus { press(.down) }
+        for _ in 0..<20 where !shorts.hasFocus { press(.down) }
         XCTAssertTrue(shorts.hasFocus, "The remote doesn't get to Hide Shorts")
         picture("settings-shorts")
         let before = shorts.label
@@ -302,7 +305,7 @@ final class RemoteTests: XCTestCase {
         // A row with a menu doesn't say its words while it has the focus. But it is where they are.
         func isChosen() -> Bool { chosen.frame.insetBy(dx: -10, dy: -10).contains(CGPoint(x: kind.frame.midX, y: kind.frame.midY)) }
         var way: [String] = []
-        for _ in 0..<20 where !isChosen() {
+        for _ in 0..<26 where !isChosen() {
             press(.down)
             way.append("\(chosen.label) \(chosen.frame)")
         }
@@ -335,5 +338,180 @@ final class RemoteTests: XCTestCase {
         XCTAssertTrue(close.waitForNonExistence(timeout: 5), "The words don't go away")
         picture("video-closed")
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    // MARK: Profiles
+
+    private func button(_ start: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+    }
+
+    /// Goes along a row, or down a page, until this button is chosen.
+    private func go(to words: String, _ way: XCUIRemote.Button, back: XCUIRemote.Button? = nil, _ most: Int = 10) {
+        let aim = button(words)
+        XCTAssertTrue(aim.waitForExistence(timeout: 15), "There is no \(words)")
+        for _ in 0..<most where !aim.hasFocus { press(way) }
+        if let back { for _ in 0..<most * 2 where !aim.hasFocus { press(back) } }
+        XCTAssertTrue(aim.hasFocus, "The remote doesn't get to \(words), but to \(chosen.label)")
+    }
+
+    /// Home of a profile. The round button says whose it is.
+    private func isHome(of name: String) {
+        XCTAssertTrue(button("Change profile, \(name) is open").waitForExistence(timeout: 30), "It isn't the home of \(name)")
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// With the round button on Home. The bar with the tabs is chosen before.
+    private func change(to name: String) {
+        press(.down)
+        go(to: "Change profile", .right, back: .left, 4)
+        press(.select)
+        XCTAssertTrue(thing("Who's watching?").waitForExistence(timeout: 10), "Nobody asks who is watching")
+        Thread.sleep(forTimeInterval: 1)
+        go(to: name, .right, back: .left, 5)
+        press(.select)
+        isHome(of: name)
+    }
+
+    private func makeProfile() {
+        press(.down)
+        go(to: "New profile", .right)
+        press(.select)
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 10), "The page for a new profile doesn't open")
+        picture("profile-new")
+        go(to: "Save", .down, back: .left, 5)
+        press(.select)
+        isHome(of: "Profile 2")
+    }
+
+    func testProfiles() {
+        start("-mode", "dark", "-tab", "settings")
+        XCTAssertTrue(app.buttons["Me"].waitForExistence(timeout: 20), "There is no first profile")
+        picture("profiles-settings")
+        makeProfile()
+        picture("profile-home", after: 6)
+        press(.down)
+        go(to: "Change profile", .right, back: .left, 4)
+        picture("profile-button")
+        press(.select)
+        XCTAssertTrue(thing("Who's watching?").waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        picture("profiles-choose")
+        XCTAssertTrue(app.buttons["Profile 2"].hasFocus, "It starts at \(chosen.label) and not at the open profile")
+        // The menu button only closes it.
+        press(.menu)
+        XCTAssertTrue(thing("Who's watching?").waitForNonExistence(timeout: 5), "The menu button doesn't close it")
+        isHome(of: "Profile 2")
+        press(.up, 2)
+        change(to: "Me")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// What someone searches for there is gone, and what was there before is still there.
+    func testAnonymous() {
+        start("-mode", "dark", "-searches", "only mine")
+        XCTAssertTrue(app.buttons["Music"].waitForExistence(timeout: 30))
+        change(to: "Anonymous")
+        XCTAssertTrue(thing("You are anonymous").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Sign in"].exists, "Somebody could sign in there")
+        picture("anonymous-home", after: 6)
+        press(.right)
+        XCTAssertFalse(app.buttons["only mine"].waitForExistence(timeout: 3), "It shows what another profile searched for")
+        press(.down)
+        press(.select)
+        press(.right, 3)
+        press(.select)
+        Thread.sleep(forTimeInterval: 6)
+        let words = app.searchFields.firstMatch.value as? String ?? ""
+        picture("anonymous-search")
+        for _ in 0..<6 where !chosen.label.contains("views") { press(.down) }
+        press(.select)
+        _ = app.buttons["Close"].waitForExistence(timeout: 25)
+        press(.menu)
+        press(.menu)
+        start("-mode", "dark", "-keepsProfiles", "-tab", "settings", "-searches", "only mine")
+        go(to: "Back to Me", .down, 4)
+        picture("anonymous-settings")
+        XCTAssertFalse(app.buttons["Sign in"].exists)
+        press(.select)
+        isHome(of: "Me")
+        press(.right)
+        XCTAssertTrue(app.buttons["only mine"].waitForExistence(timeout: 10), "The old searches are gone")
+        XCTAssertGreaterThan(words.count, 0, "Nothing was searched for")
+        XCTAssertFalse(app.buttons[words].exists, "The search of the anonymous profile was kept")
+        picture("anonymous-left")
+    }
+
+    /// Asks when it starts, and not when somebody comes back to it.
+    func testAskAtStart() {
+        start("-mode", "dark", "-tab", "settings")
+        press(.down)
+        go(to: "When PinchyPlay starts", .down, 5)
+        press(.select)
+        let ask = thing("Ask which profile")
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "There is nothing to choose for the start")
+        picture("start-menu", after: 1)
+        // The other one is chosen, and this one is above it.
+        press(.up)
+        press(.select)
+        XCTAssertTrue(button("When PinchyPlay starts").label.contains("Ask which profile"), "It didn't take the choice")
+        start("-mode", "dark", "-keepsProfiles")
+        XCTAssertTrue(thing("Who's watching?").waitForExistence(timeout: 20), "It doesn't ask")
+        XCTAssertFalse(app.buttons["Music"].exists, "Something is loaded before the answer")
+        XCTAssertTrue(app.buttons["Me"].hasFocus, "It starts at \(chosen.label)")
+        picture("start-asks")
+        press(.right)
+        press(.select)
+        isHome(of: "Anonymous")
+        XCUIRemote.shared.press(.home)
+        Thread.sleep(forTimeInterval: 3)
+        app.activate()
+        isHome(of: "Anonymous")
+        XCTAssertFalse(thing("Who's watching?").exists, "It asks although it was only left for a moment")
+        // The last one also when that was the anonymous one, and empty again.
+        start("-mode", "dark", "-keepsProfiles", "-profileStart", "last")
+        isHome(of: "Anonymous")
+        XCTAssertFalse(thing("Who's watching?").exists)
+    }
+
+    func testRemoveProfile() {
+        start("-mode", "light", "-tab", "settings")
+        XCTAssertTrue(app.buttons["Me"].waitForExistence(timeout: 20))
+        makeProfile()
+        start("-mode", "light", "-keepsProfiles", "-tab", "settings")
+        press(.down)
+        go(to: "Change Profile 2", .down, 3)
+        press(.select)
+        XCTAssertTrue(app.buttons["Remove"].waitForExistence(timeout: 10))
+        press(.down, 2)
+        go(to: "Remove", .right)
+        picture("profile-change")
+        press(.select)
+        XCTAssertTrue(thing("Remove Profile 2?").waitForExistence(timeout: 5), "It doesn't ask first")
+        picture("profile-remove", after: 1)
+        // "Remove" and "Cancel" are below each other or side by side.
+        let sure = app.alerts.buttons["Remove"].exists ? app.alerts.buttons["Remove"] : app.buttons["Remove"]
+        for way in [XCUIRemote.Button.up, .left] where !sure.hasFocus { press(way) }
+        press(.select)
+        isHome(of: "Me")
+        press(.down)
+        go(to: "Change profile", .right, back: .left, 4)
+        press(.select)
+        XCTAssertTrue(app.buttons["Anonymous"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Profile 2"].exists, "The profile is still there")
+    }
+
+    /// A video goes on in the corner. It ends, and its place stays with whoever watched it.
+    func testProfileWithVideo() {
+        start("-mode", "dark", "-demo", "YES", "-corner", "YES")
+        XCTAssertTrue(app.buttons["Music"].waitForExistence(timeout: 60), "The video doesn't go to the corner")
+        Thread.sleep(forTimeInterval: 2)
+        let card = button("A video to look at the player with")
+        change(to: "Anonymous")
+        XCTAssertFalse(card.waitForExistence(timeout: 4), "It shows what another profile watched")
+        picture("video-anonymous")
+        change(to: "Me")
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "The place in the video is gone")
+        picture("video-back", after: 2)
     }
 }

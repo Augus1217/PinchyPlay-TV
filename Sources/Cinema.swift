@@ -226,6 +226,13 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         }
     }
 
+    /// Another profile is opened, also while a video is in the corner. Its place and the last report
+    /// still belong to the old one.
+    func leaveProfile() {
+        (isOpen, isInCorner) = (false, false)
+        wasClosed()
+    }
+
     private func leave(keepsPicture: Bool = false) {
         rest()
         awake.letGo()
@@ -789,11 +796,12 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     private func learnStanding(_ id: String) {
         guard Account.shared.isSignedIn, standing == nil else { return }
         let channel = item?.channel?.id
+        let session = Account.shared.session
         Task {
-            guard let key = try? await Account.shared.key() else { return }
+            guard let key = try? await session.key() else { return }
             // Without a history YouTube doesn't get to know which video is open.
             let found = await YouTube.shared.standing(Account.shared.keepsHistory ? id : nil, channel: channel, key: key)
-            guard item?.id == id, standing == nil else { return }
+            guard item?.id == id, standing == nil, session === Account.shared.session else { return }
             // No answer doesn't mean no.
             guard let found else { return }
             standing = found
@@ -805,11 +813,12 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         let (id, before) = (item?.id, standing)
         standing = new
         makeMenus()
+        let session = Account.shared.session
         Task {
             do {
-                try await work(try await Account.shared.key())
+                try await work(try await session.key())
             } catch {
-                guard item?.id == id else { return }
+                guard item?.id == id, session === Account.shared.session else { return }
                 standing = before
                 makeMenus()
             }
@@ -824,9 +833,10 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     private func subscribe(_ on: Bool) {
         guard let channel = item?.channel?.id else { return }
         let whole = item?.channel
+        let session = Account.shared.session
         change(Standing(subscribed: on, opinion: standing?.opinion)) {
             try await YouTube.shared.subscribe(to: channel, on, key: $0)
-            if let whole { await Subscribed.shared.changed(whole, isSubscribed: on) }
+            if let whole, session === Account.shared.session { Subscribed.shared.changed(whole, isSubscribed: on) }
         }
     }
 
@@ -844,14 +854,15 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
 
     private func askAccount(_ id: String, follows: Bool) {
         guard Account.shared.isSignedIn, Account.shared.keepsHistory else { return }
+        let session = Account.shared.session
         let asking = Task { () -> HistoryAddresses? in
-            guard let key = try? await Account.shared.key() else { return nil }
+            guard let key = try? await session.key() else { return nil }
             return await YouTube.shared.historyAddresses(id, key: key)
         }
         self.asking = asking
         guard follows else { return }
         Task {
-            if let place = await asking.value?.start, item?.id == id { follow(to: place) }
+            if let place = await asking.value?.start, item?.id == id, session === Account.shared.session { follow(to: place) }
         }
     }
 
@@ -872,9 +883,10 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         if !Account.shared.isSignedIn { Watched.add(item.id) }
         guard let asking else { return }
         let play = String((0..<16).map { _ in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_".randomElement()! })
+        let session = Account.shared.session
         Task {
-            guard let addresses = await asking.value, let key = try? await Account.shared.key(),
-                  self.item?.id == item.id, history == nil, Account.shared.keepsHistory
+            guard let addresses = await asking.value, let key = try? await session.key(),
+                  self.item?.id == item.id, history == nil, Account.shared.keepsHistory, session === Account.shared.session
             else { return }
             history = History(addresses: addresses, play: play, from: seconds)
             await YouTube.shared.report(addresses.started, play: play, from: seconds, seconds: seconds, started: true, key: key)
@@ -891,8 +903,10 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
         let seconds = seconds
         // tvOS freezes an app that was left. This asks for the moment the report needs.
         let time = UIApplication.shared.beginBackgroundTask()
+        // The last report is on its way when another profile is open already.
+        let session = Account.shared.session
         Task {
-            if let key = try? await Account.shared.key() {
+            if let key = try? await session.key() {
                 await YouTube.shared.report(history.addresses.progress, play: history.play, from: history.from, seconds: seconds, started: false, key: key)
             }
             if time != .invalid { UIApplication.shared.endBackgroundTask(time) }
@@ -963,6 +977,9 @@ final class Cinema: NSObject, AVPlayerViewControllerDelegate {
     }
 
     #if DEBUG
+    /// As if the video went on in the corner. A simulator has no corner.
+    func goToCorner() { (isInCorner, isOpen) = (true, false) }
+
     /// Apple's own test video in the place of one from YouTube, which refuses videos to
     /// data centers. It takes the same way as a real one, with captions and chapters.
     func openDemo() {
